@@ -4,6 +4,7 @@ const path = require('node:path');
 const { PGlite } = require('@electric-sql/pglite');
 const migration = fs.readFileSync(path.join(__dirname, '../supabase/migrations/202610050001_coupang_reward_sync.sql'), 'utf8');
 const liveMigration = fs.readFileSync(path.join(__dirname, '../supabase/migrations/202610210001_coupang_reward_live_rate.sql'), 'utf8');
+const safetyMigration = fs.readFileSync(path.join(__dirname, '../supabase/migrations/202611090001_coupang_cancellation_safety.sql'), 'utf8');
 const admin = '11111111-1111-4111-8111-111111111111';
 const member = '22222222-2222-4222-8222-222222222222';
 const other = '33333333-3333-4333-8333-333333333333';
@@ -36,6 +37,7 @@ const cancellation = { ...purchase[0], orderDate: '20260918', date: '20260921', 
     await db.exec('rollback; alter table rewards drop constraint positive_only');
     await db.exec(migration);
     await db.exec(liveMigration);
+    await db.exec(safetyMigration);
     assert.equal((await db.query("select to_regprocedure('public.sync_coupang_rewards(uuid,jsonb)') f")).rows[0].f, null);
     assert.equal((await db.query("select count(*)::int n from pg_proc where proname='sync_coupang_rewards'")).rows[0].n, 1);
     const now = () => new Date();
@@ -140,12 +142,12 @@ const cancellation = { ...purchase[0], orderDate: '20260918', date: '20260921', 
     assert.equal(Number((await db.query('select sum(amount_sats) total from rewards_history')).rows[0].total), 0);
     const full = await snapshot(); await rpc([...events, ...cancelEvents]); assert.deepEqual(await snapshot(), full);
 
-    // CONFIRMED is immutable even if a new cancellation arrives.
+    // A duplicate-only replay preserves CONFIRMED; new cancellations are tested separately.
     await db.exec("update rewards set status='CONFIRMED',confirmed_at=now() where source_txn_key='COUPANG:" + order + "'");
     const confirmed = await snapshot();
-    assert.equal((await rpc([...events, ...cancelEvents])).skipped[0].reason, 'confirmed_unchanged');
+    assert.equal((await rpc([...events, ...cancelEvents])).updated_rewards, 0);
     assert.deepEqual(await snapshot(), confirmed);
-    await db.exec('delete from rewards');
+    await db.exec('delete from coupang_cancellation_inbox; delete from rewards');
     assert.equal((await snapshot()).history.length, 0); // FK cascade is explicitly scoped to history.
 
     // Adopt a pre-existing test reward only when the complete purchase baseline matches.
@@ -159,9 +161,11 @@ const cancellation = { ...purchase[0], orderDate: '20260918', date: '20260921', 
     assert.equal(Number((await reward()).amount_sats), 321);
     assert.equal((await reward()).btc_rate_source, 'legacy_fixed');
     assert.equal((await reward()).btc_rate_at, null);
-    await db.exec('delete from rewards');
+    await db.exec('delete from coupang_cancellation_inbox; delete from rewards');
 
     assert.equal((await rpc(cancelEvents)).skipped[0].reason, 'purchase_missing');
+    assert.equal((await db.query('select count(*)::int n from coupang_cancellation_inbox where resolved_at is null')).rows[0].n, 1);
+    await db.exec('delete from coupang_cancellation_inbox'); // Independent mapping scenarios below.
     assert.equal((await rpc(events.map(e => ({ ...e, sub_id: 'not-assigned' })))).skipped[0].reason, 'unmapped_subid');
     assert.equal((await rpc(events.map(e => ({ ...e, sub_id: null })))).skipped[0].reason, 'unmapped_subid');
     assert.equal((await snapshot()).rewards.length, 0);
@@ -284,6 +288,6 @@ const cancellation = { ...purchase[0], orderDate: '20260918', date: '20260921', 
     assert.equal(secondDaily.result.inserted_events, 0);
     assert.equal(secondDaily.result.updated_rewards, 0);
     assert.deepEqual(await snapshot(), dailySnapshot);
-    console.log('PASS Reward Sync: mocked API -> PostgreSQL E2E 672 -> 321, duplicate/no-op, full cancel, confirmed protection, baseline adoption, mappings, ACL, atomic rollback, safe failures');
+    console.log('PASS Reward Sync: mocked API -> PostgreSQL E2E 672 -> 321, duplicate/no-op, full cancel, settled replay protection, baseline adoption, mappings, ACL, atomic rollback, safe failures');
   } finally { await db.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

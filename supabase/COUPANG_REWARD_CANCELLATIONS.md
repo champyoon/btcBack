@@ -1,5 +1,9 @@
 # Coupang Reward Cancellation Design
 
+Implementation update: see [Cancellation Safety Rollout](COUPANG_CANCELLATION_SAFETY.md)
+for the local implementation, accounting fields and revised CONFIRMED/PAID policy.
+The remaining content below is the historical design, not the current RPC contract.
+
 Status: agreed design; NOT implemented or applied to production.
 Before writing a migration, run `inspect_rewards_schema.sql`. The live rewards
 DDL is not in this repository. The attendance test fixture has amount_sats > 0,

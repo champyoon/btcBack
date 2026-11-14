@@ -15,9 +15,11 @@ with HTTP 502 before any RPC write.
 New orders use the batch quote; existing orders use their stored quote, including
 late new product rows and cancellations. Duplicate events reuse persisted history
 sats, with the existing immutable payload/ownership checks still enforced.
-The projection is still SUM(history); CONFIRMED rows remain untouched. Event keys,
-locks, admin checks, 90% allocation, cancellation status and transaction rollback
-remain in place. No new cancellation matching/reconciliation features are added.
+This original rollout used SUM(history) and skipped CONFIRMED rows. The newer
+local [cancellation safety migration](COUPANG_CANCELLATION_SAFETY.md) supersedes
+those two rules with explicit rounding adjustments and settled cancellation
+handling. Stored quotes, event keys, locks, admin checks, 90% allocation and
+transaction rollback remain in place. Review that guide before applying it.
 
 Per-event exact PostgreSQL numeric calculation:
 

@@ -3,6 +3,10 @@
 Historical baseline documentation. For the current live-rate implementation and
 coordinated RPC/Edge rollout, use [COUPANG_REWARD_LIVE_RATE.md](COUPANG_REWARD_LIVE_RATE.md).
 Do not apply/deploy this old baseline alone over the live-rate implementation.
+For the newer local cancellation safety implementation, see
+[COUPANG_CANCELLATION_SAFETY.md](COUPANG_CANCELLATION_SAFETY.md). Its retained
+cancellations, adjustment fields and settled-state rules supersede the historical
+skip and rounding rules below after the new migration is approved and applied.
 
 ## Scope and prerequisites
 

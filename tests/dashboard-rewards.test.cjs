@@ -8,12 +8,12 @@ window.userId='member-a';window.rows=[];window.queries=[];window.fail=false;wind
 let callback=()=>{};
 window.emit=()=>callback('TOKEN_REFRESHED');
 window.supabase={createClient:()=>({auth:{
- getSession:async()=>({data:{session:userId?{user:{id:userId,email:'member@example.com'}}:null}}),
+ getSession:async()=>({data:{session:userId?{access_token:'test-member',user:{id:userId,email:'member@example.com'}}:null}}),
  getUser:async()=>({data:{user:{id:userId,email_confirmed_at:'2026-09-09'}}}),
  onAuthStateChange:cb=>callback=cb,
  signOut:async()=>{userId=null;callback('SIGNED_OUT');return {};}
 },from:table=>{
- if(table==='profiles')return {select:()=>({eq:()=>({maybeSingle:async()=>({data:{member_status:'APPROVED'}})})})};
+ if(table==='profiles')return {select:()=>({eq:()=>({maybeSingle:async()=>({data:{member_status:window.memberStatus||'APPROVED'}})})})};
  if(table!=='rewards')throw Error('Unexpected table');
  let owner,columns,options,sort=[];
  const q={select:(c,o)=>{columns=c;options=o;return q;},eq:(key,id)=>{if(key!=='user_id')throw Error('Missing user filter');owner=id;return q;},order:(key,o)=>{sort.push([key,o]);return q;},range:async(start,end)=>{
@@ -29,10 +29,21 @@ window.supabase={createClient:()=>({auth:{
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH});
  try{
  const page=await browser.newPage(),errors=[],logs=[];
+ let payout={available_sats:'9007199254740993',pending_sats:'235',minimum_sats:'1250',reservations_enabled:true};
+ let payoutCalls=0;
+ const unexpected=[];
  let priceBody={success:true,market:'KRW-BTC',price:150000000},priceStatus=200,priceCalls=0,holdPrice=false,releasePrice;
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')logs.push(m.text());});
  await page.route('**/*',async r=>{
  const url=new URL(r.request().url());
+ if(url.href==='https://pqlombgqscbacjkudirl.supabase.co/rest/v1/rpc/get_payout_balance'){
+   const req=r.request();
+   assert.equal(req.method(),'POST');assert.equal(req.postData(),'{}');
+   assert.equal(req.headers().authorization,'Bearer test-member');
+   assert.equal(req.headers().apikey,'sb_publishable_test');
+   payoutCalls++;
+   return r.fulfill({status:payout?200:503,json:payout??{},headers:{'Access-Control-Allow-Origin':'*'}});
+ }
  if(url.hostname==='pqlombgqscbacjkudirl.supabase.co'&&url.pathname==='/functions/v1/btc-krw-price'){
    priceCalls++;assert.equal(r.request().method(),'GET');assert.equal(url.search,'');
    const body=JSON.stringify({price_at:new Date().toISOString(),...priceBody}),status=priceStatus;
@@ -40,7 +51,8 @@ window.supabase={createClient:()=>({auth:{
    return r.fulfill({status,body,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'}}).catch(()=>{});
  }
  if(url.hostname==='cdn.jsdelivr.net')return r.fulfill({contentType:'application/javascript',body:mock});
- if(url.hostname!=='btcback.test')return r.abort();
+ if(url.hostname==='ads-partners.coupang.com'&&url.pathname==='/banners/1026300'&&r.request().resourceType()==='image')return r.abort();
+ if(url.hostname!=='btcback.test'){unexpected.push(url.pathname);return r.abort();}
  const file=url.pathname.slice(1);
  const body=file==='admin-config.js'?'const ADMIN_SUPABASE_URL="https://pqlombgqscbacjkudirl.supabase.co";const ADMIN_SUPABASE_KEY="sb_publishable_test";':fs.readFileSync(path.join(root,file),'utf8');
  return r.fulfill({body,contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html'});
@@ -49,6 +61,53 @@ window.supabase={createClient:()=>({auth:{
  const ready=()=>page.waitForFunction(()=>document.querySelector('#member-dashboard').getAttribute('aria-busy')==='false');
  await ready();
  const value=name=>page.locator(`[data-field="${name}"]`).innerText();
+ assert.equal(payoutCalls,0);
+ assert.equal(await page.locator('#payout-amount,.payout').count(),0);
+ await page.click('.payout-link');
+ await page.waitForURL('**/payout.html');
+ const amount=page.locator('#payout-amount'),address=page.locator('#payout-address');
+ await page.waitForFunction(()=>!document.querySelector('#payout-max').disabled);
+ assert.equal(await page.innerText('#available-sats'),'9,007,199,254,740,993 sats');
+ assert.equal(await page.innerText('#pending-sats'),'235 sats');
+ const checkLimits=async (upper,range)=>{
+   assert.equal(await page.textContent('#payout-maximum'),upper);
+   assert.equal(await page.textContent('#payout-limit'),range);
+ };
+ await checkLimits('최대 9,007,199,254,740,993 sats','최소 1,250 sats · 최대 9,007,199,254,740,993 sats');
+ await page.click('#payout-max');assert.equal(await amount.inputValue(),payout.available_sats);
+ for(const input of ['0','-1','1.5','1e5','1249','9007199254740994']){
+   await amount.fill(input);assert.equal(await amount.getAttribute('aria-invalid'),'true');
+ }
+ await amount.fill('1250');assert.equal(await amount.getAttribute('aria-invalid'),'false');
+ for(const input of ['not-an-address','a@localhost','']){
+   await address.fill(input);assert.equal(await address.getAttribute('aria-invalid'),'true');
+ }
+ await address.fill('member@wallet.example');assert.equal(await address.getAttribute('aria-invalid'),'false');
+ await address.press('Enter');
+ assert(await page.isDisabled('.receive'));await page.locator('.receive').evaluate(el=>el.click());
+ assert.equal(payoutCalls,1);assert.deepEqual(unexpected,[]);
+ for(const width of [320,390,768,1440]){
+   await page.setViewportSize({width,height:900});
+   assert(await page.locator('.payout').evaluate(el=>el.scrollWidth<=el.clientWidth&&document.documentElement.scrollWidth<=innerWidth));
+ }
+ await page.evaluate(()=>{window.memberStatus='PENDING';emit();});
+ await page.waitForFunction(()=>document.querySelector('#member-status').textContent.includes('승인 대기'));
+ assert(await page.locator('.payout').isHidden());
+ assert.equal(await amount.inputValue(),'');assert.equal(await address.inputValue(),'');
+ assert.equal(await page.textContent('#available-sats'),'-');assert.equal(payoutCalls,1);
+ await checkLimits('','');
+ payout=null;await page.evaluate(()=>{window.memberStatus='APPROVED';userId='member-b';emit();});await page.locator('#payout-retry').waitFor();
+ assert.equal(await page.innerText('#available-sats'),'-');assert(await amount.isDisabled());
+ await checkLimits('','');
+ payout={available_sats:'0',pending_sats:'500',minimum_sats:'1250',reservations_enabled:false};
+ await page.click('#payout-retry');await page.waitForFunction(()=>document.querySelector('#available-sats').textContent==='0 sats');
+ assert(await page.isDisabled('#payout-max'));assert(await page.isDisabled('.receive'));
+ await checkLimits('최대 0 sats','최소 1,250 sats · 최대 0 sats');
+ assert.match(await page.innerText('#payout-message'),/출금할 수 없습니다/);
+ assert.equal(payoutCalls,3);
+ await page.click('.back-link');await page.waitForURL('**/dashboard.html');
+ await ready();
+ assert.equal(payoutCalls,3);
  const row=(id,status,amount,extra={})=>({id,user_id:'member-a',source_type:'ATTENDANCE',merchant:null,amount_sats:amount,status,created_at:'2026-09-14T00:00:00Z',...extra});
  const refresh=async rows=>{const before=await page.evaluate(()=>queries.length);await page.evaluate(data=>{window.rows=data;window.emit();},rows);await page.waitForFunction(n=>queries.length>n&&document.querySelector('#member-dashboard').getAttribute('aria-busy')==='false'&&document.querySelector('[data-field="total_sats_earned"]').textContent!=='-',before);};
  for(const name of ['total_sats_earned'])assert.equal(await value(name),'0');
@@ -197,7 +256,22 @@ window.supabase={createClient:()=>({auth:{
  await page.evaluate(()=>{foreign=false;rows=[];hold=true;emit();});await page.waitForFunction(()=>typeof release==='function');assert.equal(await value('total_sats_earned'),'-');
  await page.evaluate(()=>{userId='member-b';rows=[];emit();});await ready();await page.evaluate(()=>release());assert.equal(await value('total_sats_earned'),'0');
  const queries=await page.evaluate(()=>queries);assert.ok(queries.every(q=>q.owner&&q.options.count==='exact'&&q.sort[0][0]==='created_at'&&q.sort[0][1].ascending===false));
+ assert.equal(payoutCalls,3);
+ payout={available_sats:'750',pending_sats:'0',minimum_sats:'1000',reservations_enabled:false};
+ await page.click('.payout-link');await page.waitForURL('**/payout.html');
+ await page.waitForFunction(()=>!document.querySelector('#payout-address').disabled);
+ await checkLimits('최대 750 sats','최소 1,000 sats · 최대 750 sats');
+ assert.match(await page.innerText('#payout-message'),/출금할 수 없습니다/);
+ await page.click('#payout-max');assert.equal(await amount.inputValue(),'750');
+ assert.equal(await amount.getAttribute('aria-invalid'),'true');
+ await amount.fill('751');assert.equal(await page.innerText('#amount-error'),'출금 가능 Bitcoin을 초과했습니다.');
+ await address.fill('member@wallet.example');
  await page.click('#member-logout');await page.waitForURL('**/login.html');
+ const beforeGuest=payoutCalls;
+ await page.addInitScript(()=>Object.defineProperty(window,'userId',{get:()=>null,set:()=>{}}));
+ await page.goto('https://btcback.test/dashboard.html');await page.waitForURL('**/login.html');
+ await page.goto('https://btcback.test/payout.html');await page.waitForURL('**/login.html');
+ assert.equal(payoutCalls,beforeGuest);assert.deepEqual(unexpected,[]);
  assert.deepEqual(errors,[]);
  const source=fs.readFileSync(path.join(root,'dashboard-rewards.js'),'utf8');assert.doesNotMatch(source,/\.insert\(|\.update\(|\.delete\(/);
  console.log('PASS rewards: empty/confirmed/pending/cancelled, user isolation, paging, exact sats/BTC, safe HTML/errors, retry, session races and responsive');

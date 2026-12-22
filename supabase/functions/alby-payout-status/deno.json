@@ -1,0 +1,4 @@
+{
+  "nodeModulesDir": "none",
+  "imports": { "nostr-tools": "npm:nostr-tools@2.17.0" }
+}

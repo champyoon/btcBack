@@ -39,7 +39,14 @@
     if (logout) logout.hidden = !signedIn;
   }
   let client, revision = 0, actionBusy = false;
-  function hideContent() { if (dashboard) { dashboard.hidden = true; window.BTCBackRewards?.reset(); } if (form) form.hidden = true; }
+  function hideContent() {
+    if (dashboard) {
+      dashboard.hidden = true;
+      window.BTCBackRewards?.reset();
+      window.BTCBackPayout?.reset();
+    }
+    if (form) form.hidden = true;
+  }
   function notice(text, error = false) { if (status) { status.textContent = text; status.classList.toggle('error', error); } }
   function loginError(error) {
     if (error?.code === 'email_not_confirmed') return '이메일 인증이 필요합니다. 가입 시 받은 인증 메일을 확인해 주세요.';
@@ -88,7 +95,12 @@
       if (headerOnly && !goShopping) return;
       switch (profile.data.member_status) {
         case 'APPROVED':
-          if (dashboard) { dashboard.hidden = false; showNotice(''); void window.BTCBackRewards?.load(client, user.data.user.id); }
+          if (dashboard) {
+            dashboard.hidden = false;
+            showNotice('');
+            void window.BTCBackRewards?.load(client, user.data.user.id);
+            void window.BTCBackPayout?.load(user.data.user.id);
+          }
           else location.replace('shopping.html');
           break;
         case 'PENDING':

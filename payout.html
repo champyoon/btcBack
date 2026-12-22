@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bitcoin 받기 | BTCBack</title>
+  <style>
+    :root { color-scheme:dark; --bg:#0b0c0e; --text:#f2f3f5; --muted:#989da6; --orange:#f7931a; --line:#292c31; }
+    * { box-sizing:border-box; letter-spacing:0; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans KR",Arial,sans-serif; -webkit-font-smoothing:antialiased; }
+    a { color:inherit; text-decoration:none; }
+    a:focus-visible { outline:2px solid var(--orange); outline-offset:5px; }
+    .container { width:min(1320px,calc(100% - 96px)); margin-inline:auto; }
+    main { padding-block:36px 44px; }
+    h1 { margin:0; font-size:28px; line-height:1.4; word-break:keep-all; }
+    main.container { max-width:860px; }
+    .back-link { display:inline-flex; align-items:center; min-height:44px; color:var(--muted); font-size:14px; }
+    .back-link:hover { color:var(--orange); }
+    #payout-message:empty { display:none; }
+    .payout { padding:clamp(18px,3%,32px); background:#131519; border:1px solid var(--line); border-radius:8px; }
+    .payout-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px 32px; margin:20px 0; }
+    .payout-grid > div { min-width:0; }
+    .payout label,.payout small,.payout p { display:block; font-size:13px; line-height:1.6; }
+    .payout small,.payout p { color:var(--muted); margin:6px 0 0; overflow-wrap:anywhere; }
+    .payout strong { display:block; font-size:24px; margin-top:4px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+    #available-sats,.payout .invalid { color:var(--orange); }
+    .payout input,.payout button { min-width:0; min-height:46px; font:inherit; padding:10px 12px; border-radius:6px; border:1px solid #44474d; background:var(--bg); color:var(--text); }
+    .payout input { width:100%; }
+    .payout-entry { display:flex; gap:8px; margin-top:8px; }
+    .amount-heading { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; }
+    .amount-heading small { margin:0 0 0 auto; text-align:right; }
+    .payout button { white-space:nowrap; font-size:14px; color:var(--orange); cursor:pointer; }
+    .payout :focus-visible { outline:2px solid var(--orange); outline-offset:2px; }
+    .payout :disabled { cursor:not-allowed; opacity:.65; }
+    .payout .receive { background:var(--orange); color:#15100a; border:0; font-weight:700; width:100%; }
+    .payout .notice { text-align:center; }
+    @media(max-width:700px) { .payout-grid { grid-template-columns:minmax(0,1fr); gap:16px; } }
+    footer { border-top:1px solid var(--line); }
+    .footer-inner { display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px 20px; padding-block:24px; color:#747a83; font-size:11px; }
+    @media(max-width:1150px) { .container { width:calc(100% - 56px); } }
+    @media(max-width:700px) {
+      .container { width:calc(100% - 36px); }
+      main { padding-block:28px 32px; }
+      h1 { font-size:23px; }
+      .footer-inner { font-size:10px; }
+    }
+  </style>
+  <link rel="stylesheet" href="member-auth.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="admin-config.js" defer></script>
+  <script src="dashboard-payout.js" defer></script>
+  <script src="member-auth.js" defer></script>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="index.html" aria-label="BTCBack 홈">
+        <div class="site-logo">BTC<span>Back</span></div>
+        <div class="site-tagline">Shop Today. Stack Tomorrow.</div>
+      </a>
+<nav class="site-nav" aria-label="메인 메뉴">
+        <a href="index.html">홈</a>
+        <a href="shopping.html">쇼핑하기</a>
+        <a href="dashboard.html" aria-current="location">My BTCBack</a>
+        <a href="about.html">BTCBack은?</a>
+      <span class="site-auth-slot"><a class="site-auth-entry" href="login.html">로그인</a><button id="member-logout" type="button" hidden>로그아웃</button></span></nav>
+    </div>
+  </header>
+  <div class="container member-access">
+    <p id="member-status" role="status" aria-live="polite">회원 상태를 확인하고 있습니다.</p>
+    <div class="member-controls"><button id="member-retry" type="button" hidden>상태 다시 확인</button></div>
+    <noscript><p>My BTCBack을 확인하려면 JavaScript를 활성화해 주세요.</p></noscript>
+  </div>
+  <main class="container" id="member-dashboard" hidden>
+    <a class="back-link" href="dashboard.html">← My BTCBack으로 돌아가기</a>
+    <section class="payout" aria-labelledby="payout-title">
+      <h1 id="payout-title">Bitcoin 받기</h1>
+      <p id="payout-message" role="status"></p>
+      <button id="payout-retry" type="button" hidden>다시 조회</button>
+      <div class="payout-grid">
+        <div><small>출금 가능 Bitcoin</small><strong id="available-sats">-</strong></div>
+        <div><small>확인 중 Bitcoin</small><strong id="pending-sats">-</strong></div>
+        <div>
+          <div class="amount-heading">
+            <label for="payout-amount">출금 수량 (sats)</label>
+            <small id="payout-maximum" aria-hidden="true"></small>
+          </div>
+          <div class="payout-entry">
+            <input id="payout-amount" type="text" inputmode="numeric" autocomplete="off" required disabled aria-describedby="payout-limit amount-error">
+            <button id="payout-max" type="button" disabled>최대</button>
+          </div>
+          <small id="payout-limit"></small>
+          <small class="invalid" id="amount-error" aria-live="polite"></small>
+        </div>
+        <div>
+          <label for="payout-address">Lightning Address</label>
+          <div class="payout-entry">
+            <input id="payout-address" type="text" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="name@wallet.example" required disabled aria-describedby="address-error">
+          </div>
+          <small class="invalid" id="address-error" aria-live="polite"></small>
+        </div>
+      </div>
+      <button class="receive" type="button" disabled aria-describedby="payout-notice">Bitcoin 받기</button>
+      <p class="notice" id="payout-notice">출금 기능을 준비 중입니다.</p>
+    </section>
+  </main>
+<footer><div class="container footer-inner"><span>© 2026 BTCBack. All rights reserved.</span><span>Shop Today. Stack Tomorrow.</span></div><div class="footer-center"><nav class="policy-links" aria-label="정책 메뉴"><a href="terms.html">이용약관</a><a href="privacy.html">개인정보처리방침</a><a href="reward-policy.html">Reward Policy</a><a href="affiliate-disclosure.html">Affiliate Disclosure</a></nav><p class="footer-support">문의 <a href="mailto:support@btcback.kr">support@btcback.kr</a></p></div></footer>
+</body>
+</html>

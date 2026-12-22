@@ -12,3 +12,7 @@ verify_jwt = false
 # Manual sync/orders/cancellations retain the default gateway JWT check.
 [functions.coupang-reward-daily]
 verify_jwt = false
+
+# Member JWT required at the gateway and checked again by Supabase Auth.
+[functions.lightning-payout]
+verify_jwt = true

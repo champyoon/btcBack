@@ -7,13 +7,15 @@
   const retry = get('payout-retry');
   const message = get('payout-message');
   const receive = document.querySelector('.receive');
-  // No deployed endpoint. The browser test supplies a same-origin mock route.
-  const payoutPath = null;
+  const payoutPath = 'https://pqlombgqscbacjkudirl.supabase.co/functions/v1/lightning-payout';
+  const notice = get('payout-notice');
   const progress = 'Bitcoin 지급을 진행하고 있습니다.';
   const unknown = '지급 상태를 확인 중입니다. 다시 요청하지 마세요.';
   const failure = '현재 Bitcoin 지급이 어렵습니다. 잠시 후 다시 시도해 주세요.';
-  const allowed = new Set([progress, unknown, failure, '출금 가능 Bitcoin을 초과했습니다.',
-    'Lightning Address를 확인해 주세요.', 'Bitcoin 지급이 완료되었습니다.']);
+  const success = 'Bitcoin 지급이 완료되었습니다.';
+  const login = '로그인 상태를 확인해 주세요.';
+  const rejected = new Set(['출금 가능 Bitcoin을 초과했습니다.', 'Lightning Address를 확인해 주세요.']);
+  const pendingSlot = id => 'btcback-payout-unresolved-' + id;
   const format = sats => sats.toLocaleString('ko-KR') + ' sats';
   const addressPattern = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
   let revision = 0, member = null, available = 0n, minimum = 0n;
@@ -28,6 +30,7 @@
     if (!/^[0-9]{1,30}$/.test(value) || BigInt(value) === 0n) text = '1 이상의 정수를 입력해 주세요.';
     else if (BigInt(value) > available) text = '출금 가능 Bitcoin을 초과했습니다.';
     else if (BigInt(value) < minimum) text = '최소 출금 수량보다 적습니다.';
+    else if (BigInt(value) > BigInt(Number.MAX_SAFE_INTEGER)) text = '출금 수량을 확인해 주세요.';
     error(amount, 'amount-error', text);
   }
   function validateAddress() {
@@ -46,41 +49,67 @@
   retry.addEventListener('click', () => { if (member) void load(member); });
 
   receive.addEventListener('click', async () => {
-    if (!payoutPath || receive.disabled || !member) return;
+    if (receive.disabled || !member) return;
     validateAmount();
     validateAddress();
     if (amount.getAttribute('aria-invalid')==='true' || address.getAttribute('aria-invalid')==='true') return;
     const current = revision;
     receive.disabled = true;
     message.textContent = progress;
-    const payload = {amount_sats:BigInt(amount.value).toString(),lightning_address:address.value.trim()};
+    const payload = {amount_sats:Number(amount.value),lightning_address:address.value.trim()};
+    const pending = pendingSlot(member);
+    let submitted = false;
     try {
       const {data,error} = await window.BTCBackMember.getSession();
       if (current!==revision) return;
       const session=data?.session;
-      if (error || session?.user?.id!==member || !session.access_token) throw Error();
+      if (error || session?.user?.id!==member || !session.access_token ||
+          (session.expires_at != null && session.expires_at <= Date.now()/1000)) {
+        reset();
+        message.textContent = login;
+        return;
+      }
       // Persist only an opaque digest and UUID. No address or credentials in storage.
-      const bytes = new TextEncoder().encode(JSON.stringify([member,payload]));
+      const bytes = new TextEncoder().encode(JSON.stringify([member,{...payload,amount_sats:String(payload.amount_sats)}]));
       const digest = await crypto.subtle.digest('SHA-256',bytes);
       if (current!==revision) return;
       const slot = 'btcback-payout-' + Array.from(new Uint8Array(digest)).join('.');
+      if (sessionStorage.getItem(pending)) {
+        message.textContent = unknown;
+        return;
+      }
       payload.idempotency_key = sessionStorage.getItem(slot) || crypto.randomUUID();
       sessionStorage.setItem(slot,payload.idempotency_key);
+      // Lock before sending. A lost response must survive a reload in this tab.
+      sessionStorage.setItem(pending,payload.idempotency_key);
+      submitted = true;
+      amount.disabled = address.disabled = max.disabled = true;
       const response=await fetch(payoutPath,{method:'POST',redirect:'error',cache:'no-store',
-        headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
+        headers:{apikey:ADMIN_SUPABASE_KEY,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
         body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
-      const result=await response.json();
+      const result=await response.json().catch(()=>null);
+      const messageOnly = typeof result?.message==='string' && Object.keys(result).length===1;
+      let text = unknown;
+      if (response.status===403 && result?.error==='payout_disabled') text=notice.textContent;
+      else if (response.status===401 || response.status===403) text=login;
+      else if (response.status===400 && messageOnly && rejected.has(result.message)) text=result.message;
+      else if (response.status===200 && messageOnly && [success,progress,failure].includes(result.message)) text=result.message;
+      if (text!==unknown && text!==progress && sessionStorage.getItem(pending)===payload.idempotency_key) {
+        if (text===success) sessionStorage.removeItem(slot);
+        sessionStorage.removeItem(pending);
+      }
       if (current!==revision) return;
-      message.textContent=allowed.has(result.message) && (response.ok || result.message!=='Bitcoin 지급이 완료되었습니다.')
-        ? result.message : unknown;
+      if (text===login) reset();
+      message.textContent=text;
     } catch {
-      if (current===revision) message.textContent=unknown;
+      if (current===revision) message.textContent=submitted?unknown:failure;
     }
   });
 
   function reset() {
     ++revision;
     member = null;
+    notice.hidden = true;
     receive.disabled = true;
     available = minimum = 0n;
     amount.disabled = address.disabled = max.disabled = retry.hidden = true;
@@ -103,7 +132,8 @@
       const { data, error } = await window.BTCBackMember.getSession();
       if (current !== revision) return;
       const session = data?.session;
-      if (error || !userId || session?.user?.id !== userId || !session.access_token) throw Error();
+      if (error || !userId || session?.user?.id !== userId || !session.access_token ||
+          (session.expires_at != null && session.expires_at <= Date.now()/1000)) throw Error();
       const response = await fetch(ADMIN_SUPABASE_URL + '/rest/v1/rpc/get_payout_balance', {
         method:'POST', cache:'no-store', redirect:'error', signal:AbortSignal.timeout(10000),
         headers:{ apikey:ADMIN_SUPABASE_KEY, Authorization:'Bearer ' + session.access_token, 'Content-Type':'application/json' },
@@ -124,9 +154,15 @@
       get('payout-maximum').textContent = maximum;
       get('payout-limit').textContent = '최소 ' + format(limit) + ' · ' + maximum;
       message.textContent = free < limit ? '잔액이 최소 출금 수량보다 적어 출금할 수 없습니다.' : '';
+      if (sessionStorage.getItem(pendingSlot(userId)) ||
+          (result.reserved_sats !== undefined && parseSats(result.reserved_sats)>0n)) {
+        message.textContent = unknown;
+        return;
+      }
+      notice.hidden = result.reservations_enabled===true;
       amount.disabled = address.disabled = false;
       max.disabled = free === 0n;
-      receive.disabled = !payoutPath || result.reservations_enabled!==true || free<limit;
+      receive.disabled = result.reservations_enabled!==true || free<limit;
     } catch {
       if (current !== revision) return;
       message.textContent = '잔액을 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.';

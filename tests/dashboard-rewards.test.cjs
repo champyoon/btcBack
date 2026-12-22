@@ -29,7 +29,7 @@ window.supabase={createClient:()=>({auth:{
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH});
  try{
  const page=await browser.newPage(),errors=[],logs=[];
- let payout={available_sats:'9007199254740993',pending_sats:'235',minimum_sats:'1250',reservations_enabled:true};
+ let payout={available_sats:'9007199254740993',pending_sats:'235',minimum_sats:'1250',reservations_enabled:false};
  let payoutCalls=0;
  const unexpected=[];
  let priceBody={success:true,market:'KRW-BTC',price:150000000},priceStatus=200,priceCalls=0,holdPrice=false,releasePrice;

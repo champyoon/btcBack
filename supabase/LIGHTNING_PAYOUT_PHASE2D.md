@@ -1,6 +1,6 @@
 # Lightning Payout Phase 2D 운영 준비
 
-이번 버전은 회원 인증과 비활성 정책 검증용이다. 회원 화면의 payoutPath는 null이다.
+회원 화면은 lightning-payout에 연결된다. get_payout_balance의 reservations_enabled가 true이고 출금 가능 금액이 최소 수량 이상일 때만 요청할 수 있다. 미해결 예약이 있거나 해당 탭에서 지급 결과가 불명확하면 재요청을 차단한다.
 createEdgePayout은 [Phase 2C 설정](LIGHTNING_PAYOUT_PHASE2C.md)의 연결 지문과 수취처를 서버에서 읽고 지급 원금에 따라 수수료 여유분을 계산한다.
 필수 설정이 누락되면 신규 예약을 거부한다. 거부 검증 중에는 지급 모드와 예약 정책을 모두 비활성으로 유지한다.
 lightning-payout과 alby-payout-status는 server/payout/nwc-transport.mjs를 공유한다. 각 함수 번들에 포함된 파일의 해시와 배포 버전을 따로 대조한다.
@@ -62,6 +62,6 @@ Deno에서 HTTPS 요청의 검증된 DNS 주소 고정과 TLS 호스트 검증�
 확인하기 전에는 LNURL 경로를 열지 않는다. 로컬 테스트의 Invoice는 합성 데이터다.
 실제 Edge WebSocket, Hub, PostgREST 중첩 조회, 타임아웃 및 프로세스 중단 복구도 별도로 확인한다.
 기존 recoverProductionPayout은 비공개 운영자용이다. UNKNOWN과 SENDING에 대해 회원 요청으로
-재송금하거나 예약을 해제하지 않는다. 지급 승인 이후에도 별도 검토 없이 브라우저 버튼을 연결하지 않는다.
+재송금하거나 예약을 해제하지 않는다. 예약 정책을 켜면 회원 화면의 버튼도 활성화될 수 있으므로 별도 승인 전까지 정책을 비활성으로 유지한다.
 
 [Supabase 인증](https://supabase.com/docs/guides/functions/auth) · [함수별 의존성](https://supabase.com/docs/guides/functions/dependencies)

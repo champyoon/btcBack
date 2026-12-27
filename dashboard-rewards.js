@@ -10,10 +10,10 @@
   let historyRows = [], selectedType = 'ALL', visibleCount = 10;
   const more = document.getElementById('history-more');
   const tabs = [...dashboard.querySelectorAll('[data-history-type]')];
+  const dateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' });
   function renderHistory() {
     const rows = historyRows.filter(row => selectedType === 'ALL' || row.source_type === selectedType);
     const fragment = document.createDocumentFragment();
-    const dateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' });
     for (const row of rows.slice(0, visibleCount)) {
       const item = document.createElement('tr'), dateCell = document.createElement('td'), detail = document.createElement('td'), amountCell = document.createElement('td');
       item.className = 'history-item'; item.dataset.status = row.status;
@@ -43,18 +43,83 @@
     field('reward_history').replaceChildren(fragment);
     more.hidden = rows.length <= visibleCount;
   }
-  tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => {
-      selectedType = tab.dataset.historyType; visibleCount = 10;
-      tabs.forEach(button => { const active = button === tab; button.setAttribute('aria-selected', String(active)); button.tabIndex = active ? 0 : -1; });
-      renderHistory();
+  function bindTabs(buttons, select) {
+    buttons.forEach((tab, index) => {
+      tab.addEventListener('click', () => {
+        buttons.forEach(button => { const active = button === tab; button.setAttribute('aria-selected', String(active)); button.tabIndex = active ? 0 : -1; });
+        select(tab);
+      });
+      tab.addEventListener('keydown', event => {
+        const n = buttons.length;
+        const next = event.key === 'ArrowRight' ? (index + 1) % n : event.key === 'ArrowLeft' ? (index + n - 1) % n : event.key === 'Home' ? 0 : event.key === 'End' ? n - 1 : null;
+        if (next !== null) { event.preventDefault(); buttons[next].focus(); buttons[next].click(); }
+      });
     });
-    tab.addEventListener('keydown', event => {
-      const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : null;
-      if (next !== null) { event.preventDefault(); tabs[next].focus(); tabs[next].click(); }
-    });
+  }
+  bindTabs(tabs, tab => {
+    selectedType = tab.dataset.historyType; visibleCount = 10;
+    renderHistory();
   });
   more.addEventListener('click', () => { visibleCount += 10; renderHistory(); });
+  const historyTabs = [...dashboard.querySelectorAll('.history-switch button')];
+  const payoutMore = document.getElementById('payout-more');
+  const payoutMessage = document.getElementById('payout-history-message');
+  const payoutLabels = { SUCCEEDED:'지급 완료', RESERVED:'확인 중', SENDING:'확인 중', UNKNOWN:'확인 중', FAILED:'지급 실패', CANCELLED:'취소됨' };
+  let payoutPage;
+  bindTabs(historyTabs, tab => {
+    for (const button of historyTabs) document.getElementById(button.getAttribute('aria-controls')).hidden = button !== tab;
+    if (tab === historyTabs[1]) void loadPayoutPage();
+  });
+  payoutMore.addEventListener('click', () => void loadPayoutPage());
+  async function loadPayoutPage() {
+    const page = payoutPage;
+    if (!page || page.busy || page.done) return;
+    page.busy = true;
+    payoutMore.hidden = true;
+    payoutMessage.textContent = '지급 내역을 불러오는 중입니다.';
+    try {
+      const { data, count, error } = await page.client.from('payouts')
+        .select('id,user_id,created_at,status,amount_sats', { count:'exact' })
+        .eq('user_id', page.userId).order('created_at', { ascending:false }).order('id', { ascending:false })
+        .range(page.offset, page.offset + 9).abortSignal(AbortSignal.timeout(10000));
+      if (page !== payoutPage) return;
+      if (error || !Array.isArray(data) || !Number.isSafeInteger(count) || count < page.offset + data.length ||
+          (!data.length && page.offset < count)) throw new Error('Incomplete payout history');
+      const fragment = document.createDocumentFragment();
+      const ids = new Set();
+      for (const row of data) {
+        if (row.user_id !== page.userId || !row.id || !Object.hasOwn(payoutLabels,row.status) ||
+            !Number.isFinite(Date.parse(row.created_at))) throw new Error('Invalid payout');
+        if (page.ids.has(row.id) || ids.has(row.id)) continue;
+        ids.add(row.id);
+        const item = document.createElement('tr');
+        const date = document.createElement('time');
+        date.dateTime = row.created_at;
+        date.textContent = dateFormat.format(new Date(row.created_at)).replaceAll('-', '.');
+        item.insertCell().append(date);
+        const state = document.createElement('small');
+        state.textContent = payoutLabels[row.status];
+        item.insertCell().append('Lightning 지급', state);
+        const amount = document.createElement(row.status === 'SUCCEEDED' ? 'strong' : 'span');
+        amount.textContent = format(sats(row.amount_sats)) + ' sats';
+        item.insertCell().append(amount);
+        fragment.append(item);
+      }
+      field('payout_history').append(fragment);
+      ids.forEach(id => page.ids.add(id));
+      page.offset += data.length;
+      page.done = page.offset >= count;
+      payoutMessage.textContent = count ? '' : '아직 지급 내역이 없습니다.';
+      payoutMore.textContent = '더 보기';
+    } catch {
+      if (page !== payoutPage) return;
+      payoutMessage.textContent = '지급 내역을 불러오지 못했습니다.';
+      payoutMore.textContent = '다시 시도';
+    } finally {
+      page.busy = false;
+      if (page === payoutPage) payoutMore.hidden = page.done;
+    }
+  }
   let revision = 0;
   let priceController;
   const format = value => value.toLocaleString('en-US');
@@ -66,6 +131,11 @@
   }
   function reset() {
     ++revision;
+    payoutPage = null;
+    field('payout_history').replaceChildren();
+    payoutMessage.textContent = '';
+    payoutMore.hidden = true;
+    historyTabs[0].click();
     historyRows = []; visibleCount = 10; more.hidden = true;
     priceController?.abort();
     field('current_value_krw').textContent = '-';
@@ -154,6 +224,7 @@
     const current = revision;
     try {
       if (!userId) throw new Error('User unavailable');
+      payoutPage = { client, userId, offset:0, ids:new Set(), done:false };
       void loadPayoutBalance(client, userId, current);
       const rows = [], ids = new Set();
       let total;

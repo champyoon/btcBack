@@ -45,10 +45,15 @@
     .payout-link:hover { background:#ffab43; }
     @media(max-width:700px) { .payout-link { width:100%; } }
     h2 { font-size:15px; font-weight:600; margin:0; }
+    .history-switch { display:flex; gap:clamp(12px,3vw,28px); border-bottom:1px solid var(--line); }
+    .history-switch button { padding:0 0 12px; background:none; border:0; border-bottom:2px solid transparent; color:var(--muted); font:inherit; font-size:clamp(13px,4vw,15px); font-weight:600; cursor:pointer; }
+    .history-switch [aria-selected="true"] { color:var(--orange); border-color:currentColor; }
+    #payout-history-message { color:var(--muted); font-size:13px; }
+    #payout-history-message:empty { display:none; }
     .history-tabs { display:flex; gap:8px; margin:16px 0; }
-    .history-tabs button,#history-more { padding:10px 18px; border:1px solid var(--line); border-radius:6px; background:#17191d; color:var(--muted); cursor:pointer; font:inherit; }
+    .history-tabs button,.history-more { padding:10px 18px; border:1px solid var(--line); border-radius:6px; background:#17191d; color:var(--muted); cursor:pointer; font:inherit; }
     .history-tabs [aria-selected="true"] { color:var(--orange); border-color:var(--orange); }
-    .history-tabs button:focus-visible,#history-more:focus-visible { outline:2px solid var(--orange); outline-offset:3px; }
+    .reward-history button:focus-visible { outline:2px solid var(--orange); outline-offset:3px; }
     .history-list { width:100%; border-collapse:collapse; table-layout:fixed; font-size:13px; }
     .history-list th,.history-list td { padding:16px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; overflow-wrap:anywhere; }
     .history-list th { font-weight:500; color:var(--muted); }
@@ -58,8 +63,7 @@
     .history-list small { display:block; margin-top:6px; color:var(--muted); font-size:11px; }
     .history-list strong { color:var(--orange); font-weight:500; font-variant-numeric:tabular-nums; }
     .history-list [data-status="CANCELLED"] strong { color:var(--muted); }
-    #history-more { display:block; margin:20px auto 0; }
-    #history-more[hidden] { display:none; }
+    .history-more:not([hidden]) { display:block; margin:20px auto 0; }
     [data-field] { overflow-wrap:anywhere; }
     @media(max-width:400px) {
       .history-list { font-size:11px; }
@@ -159,8 +163,12 @@
         </div>
       </div>
     </section>
-    <section class="reward-history" aria-labelledby="history-title">
-      <h2 id="history-title">Reward History</h2>
+    <section class="reward-history" aria-label="적립 및 지급 내역">
+      <div class="history-switch" role="tablist" aria-label="내역 선택">
+        <button type="button" role="tab" id="history-title" aria-selected="true" aria-controls="reward-panel">Reward History</button>
+        <button type="button" role="tab" id="payout-title" aria-selected="false" aria-controls="payout-panel" tabindex="-1">Payout History</button>
+      </div>
+      <div id="reward-panel" role="tabpanel" aria-labelledby="history-title">
       <div class="history-tabs" role="tablist" aria-label="Reward 유형">
         <button type="button" role="tab" id="history-all" data-history-type="ALL" aria-selected="true" aria-controls="history-panel">전체</button>
         <button type="button" role="tab" id="history-shopping" data-history-type="SHOPPING" aria-selected="false" aria-controls="history-panel" tabindex="-1">쇼핑</button>
@@ -171,7 +179,16 @@
           <thead><tr><th scope="col">날짜</th><th scope="col">적립 내역</th><th scope="col">Bitcoin</th></tr></thead>
           <tbody data-field="reward_history"></tbody>
         </table>
-        <button type="button" id="history-more" hidden>더 보기</button>
+        <button type="button" class="history-more" id="history-more" hidden>더 보기</button>
+      </div>
+      </div>
+      <div id="payout-panel" role="tabpanel" aria-labelledby="payout-title" hidden>
+        <table class="history-list" aria-labelledby="payout-title">
+          <thead><tr><th scope="col">날짜</th><th scope="col">지급 내역</th><th scope="col">Bitcoin</th></tr></thead>
+          <tbody data-field="payout_history"></tbody>
+        </table>
+        <p id="payout-history-message" role="status"></p>
+        <button type="button" class="history-more" id="payout-more" hidden>더 보기</button>
       </div>
     </section>
   </main>

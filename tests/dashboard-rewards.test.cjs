@@ -4,6 +4,7 @@ const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = path.join(__dirname,'..');
 const mock = `
+window.payoutRows=[];window.payoutQueries=[];
 window.balance={paid_sats:'0',available_sats:'0'};window.userId='member-a';window.rows=[];window.queries=[];window.fail=false;window.hold=false;window.foreign=false;
 let callback=()=>{};
 window.emit=()=>callback('TOKEN_REFRESHED');
@@ -19,6 +20,22 @@ window.supabase={createClient:()=>({auth:{
  return data?{data}:{error:{message:'sensitive raw balance'}};
 }}),from:table=>{
  if(table==='profiles')return {select:()=>({eq:()=>({maybeSingle:async()=>({data:{member_status:window.memberStatus||'APPROVED'}})})})};
+ if(table==='payouts'){
+   let owner,columns,options,sort=[];
+   const query={
+     select(c,o){columns=c;options=o;return query;},
+     eq(key,id){if(key!=='user_id')throw Error('Missing member filter');owner=id;return query;},
+     order(key,o){sort.push([key,o.ascending]);return query;},
+     range(start,end){return {abortSignal:async()=>{
+       payoutQueries.push({owner,columns,options,sort,start,end});
+       const data=payoutRows.filter(p=>window.foreignPayout||p.user_id===owner)
+         .sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id));
+       if(window.holdPayout){window.holdPayout=false;await new Promise(resolve=>window.releasePayout=resolve);}
+       if(window.failPayout)return {error:{message:'sensitive raw payout error'}};
+       return {data:data.slice(start,end+1),count:data.length};
+     }};}
+   };return query;
+ }
  if(table!=='rewards')throw Error('Unexpected table');
  let owner,columns,options,sort=[];
  const q={select:(c,o)=>{columns=c;options=o;return q;},eq:(key,id)=>{if(key!=='user_id')throw Error('Missing user filter');owner=id;return q;},order:(key,o)=>{sort.push([key,o]);return q;},range:async(start,end)=>{
@@ -122,7 +139,7 @@ window.supabase={createClient:()=>({auth:{
  assert.equal(await page.locator('[data-field="price_time"]').isHidden(),true);
  assert.equal(await value('btc_krw_price'),'-');
  assert.equal(await page.locator('.satoshi-equation').innerText(),'1 BTC = 100,000,000 sats');
- const noScroll=()=>page.locator('.history-list').evaluate(el=>getComputedStyle(el).overflowY!=='auto');
+ const noScroll=()=>page.locator('#history-panel .history-list').evaluate(el=>getComputedStyle(el).overflowY!=='auto');
  const shopping=(id,price,amount,extra={})=>row(id,'PENDING',amount,{source_type:'SHOPPING',merchant:'COUPANG',purchase_amount:price,purchase_currency:'KRW',...extra});
  await refresh([shopping('s1',24400,658),shopping('s2',15100,407),row('a','CONFIRMED',100,{purchase_amount:null,purchase_currency:null}),shopping('s3',null,25),shopping('s4','9223372036854775807','1234567890123456789',{status:'CANCELLED'}),shopping('s5',100,1,{purchase_currency:'USD'})]);
  assert.equal(await page.locator('.history-purchase').count(),3);
@@ -266,6 +283,46 @@ window.supabase={createClient:()=>({auth:{
  assert.equal(await page.locator('.history-item time').first().innerText(),'2026.10.24');
  await page.click('#history-shopping');assert.equal(await page.locator('.history-item').count(),1);assert.match(await value('reward_history'),/쿠팡 쇼핑/);
  await page.click('#history-attendance');assert.equal(await page.locator('.history-item').count(),1);assert.match(await value('reward_history'),/출석 Reward/);
+ assert.equal(await page.getAttribute('#history-title','aria-selected'),'true');
+ assert.equal(await page.evaluate(()=>payoutQueries.length),0);
+ const payouts=page.locator('#payout-panel tbody tr');
+ const payoutNotice=()=>page.innerText('#payout-history-message');
+ const statuses=['SUCCEEDED','RESERVED','SENDING','UNKNOWN','FAILED','CANCELLED'];
+ const payments=Array.from({length:11},(_,i)=>({
+   id:String(20-i),user_id:'member-a',amount_sats:1000+i,status:statuses[i%6],
+   created_at:'2026-12-'+(26-i)+'T16:30:00Z'
+ }));
+ payments.push({...payments[0],id:'foreign',user_id:'member-b',amount_sats:999999});
+ await page.evaluate(data=>window.payoutRows=data, payments.reverse());
+ await page.click('#payout-title');
+ assert(await page.isHidden('#reward-panel'));
+ assert.equal(await payouts.count(),10);
+ assert.deepEqual(await payouts.first().locator('td').allTextContents(),['2026.12.27','Lightning 지급지급 완료','1,000 sats']);
+ assert.deepEqual((await payouts.locator('small').allTextContents()).slice(0,6),['지급 완료','확인 중','확인 중','확인 중','지급 실패','취소됨']);
+ assert.equal(await value('paid_sats'),'1,000 sats');
+ for(const width of [320,390,768,1440]){
+   await page.setViewportSize({width,height:900});
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&
+     [...document.querySelectorAll('#payout-panel td,.history-switch button')].every(el=>el.scrollWidth<=el.clientWidth)));
+ }
+ await page.click('#payout-more');assert.equal(await payouts.count(),11);assert(await page.isHidden('#payout-more'));
+ assert.doesNotMatch(await value('payout_history'),/999,999/);
+ const calls=await page.evaluate(()=>payoutQueries);
+ assert.deepEqual(calls.map(q=>[q.start,q.end]),[[0,9],[10,19]]);
+ assert.deepEqual(calls[0].sort,[['created_at',false],['id',false]]);
+ assert.equal(calls[0].columns,'id,user_id,created_at,status,amount_sats');
+ assert.equal(calls[0].owner,'member-a');
+ await page.click('#history-title');assert.equal(await page.getAttribute('#history-attendance','aria-selected'),'true');
+ await page.evaluate(()=>window.failPayout=true);
+ await refresh([row('earned','CONFIRMED',2800)]);await page.click('#payout-title');
+ assert.equal(await payoutNotice(),'지급 내역을 불러오지 못했습니다.');
+ assert.equal(await value('total_sats_earned'),'2,800');assert.equal(await value('available_sats'),'1,800 sats');
+ await page.evaluate(()=>{window.failPayout=false;window.foreignPayout=true;});
+ await page.click('#payout-more');assert.equal(await payouts.count(),0);
+ assert.equal(await payoutNotice(),'지급 내역을 불러오지 못했습니다.');
+ await page.evaluate(()=>{window.foreignPayout=false;window.payoutRows=[];});
+ await page.click('#payout-more');assert.equal(await payoutNotice(),'아직 지급 내역이 없습니다.');
+ await page.click('#history-title');assert.match(await value('reward_history'),/출석 Reward/);
  await page.click('#history-all');
  await refresh([row('large','CONFIRMED','9007199254740993')]);assert.equal(await value('total_sats_earned'),'9,007,199,254,740,993');assert.equal(await value('btc_amount'),'90071992.54740993');
  await page.setViewportSize({width:320,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -275,8 +332,11 @@ window.supabase={createClient:()=>({auth:{
  await page.evaluate(()=>{foreign=true;rows=[{id:'other',user_id:'member-b',amount_sats:999999,status:'CONFIRMED',created_at:'2026-09-14'}];emit();});await page.locator('#rewards-message.error').waitFor();assert.equal(await page.locator('.history-list tbody tr').count(),0);
  await page.evaluate(()=>{foreign=false;rows=[];hold=true;window.holdBalance=true;emit();});await page.waitForFunction(()=>typeof release==='function'&&typeof releaseBalance==='function');assert.equal(await value('total_sats_earned'),'-');
  assert.equal(await value('paid_sats'),'-');assert.equal(await value('available_sats'),'-');
+ await page.evaluate(data=>{window.payoutRows=data;window.holdPayout=true;},payments);
+ await page.click('#payout-title');assert.equal(await payoutNotice(),'지급 내역을 불러오는 중입니다.');
  await page.evaluate(()=>{userId='member-b';window.balance={paid_sats:'0',available_sats:'750'};rows=[];emit();});
- await ready();await page.evaluate(()=>{release();releaseBalance();});
+ await ready();await page.click('#payout-title');await page.evaluate(()=>{release();releaseBalance();releasePayout();});
+ assert.equal(await payouts.count(),1);assert.match(await value('payout_history'),/999,999/);
  assert.equal(await value('paid_sats'),'0 sats');assert.equal(await value('available_sats'),'750 sats');assert.equal(await value('total_sats_earned'),'0');
  const queries=await page.evaluate(()=>queries);assert.ok(queries.every(q=>q.owner&&q.options.count==='exact'&&q.sort[0][0]==='created_at'&&q.sort[0][1].ascending===false));
  assert.equal(payoutCalls,3);

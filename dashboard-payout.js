@@ -88,6 +88,20 @@
         headers:{apikey:ADMIN_SUPABASE_KEY,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
         body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
       const result=await response.json().catch(()=>null);
+      // A generic HTTP 200 failure can also be FAILED. Only a confirmed
+      // cancellation of this exact request permits a new key on the next click.
+      if (result?.status==='CANCELLED' && Object.keys(result).length===2 &&
+          (([200,503].includes(response.status) && result.message===failure) ||
+           (response.status===400 && result.message==='Lightning Address를 확인해 주세요.')) &&
+          sessionStorage.getItem(pending)===payload.idempotency_key &&
+          sessionStorage.getItem(slot)===payload.idempotency_key) {
+        sessionStorage.removeItem(slot);
+        sessionStorage.removeItem(pending);
+        if (current!==revision) return;
+        amount.disabled = address.disabled = max.disabled = receive.disabled = false;
+        message.textContent = result.message;
+        return;
+      }
       const messageOnly = typeof result?.message==='string' && Object.keys(result).length===1;
       let text = unknown;
       if (response.status===403 && result?.error==='payout_disabled') text=notice.textContent;
@@ -95,7 +109,7 @@
       else if (response.status===400 && messageOnly && rejected.has(result.message)) text=result.message;
       else if (response.status===200 && messageOnly && [success,progress,failure].includes(result.message)) text=result.message;
       if (text!==unknown && text!==progress && sessionStorage.getItem(pending)===payload.idempotency_key) {
-        if (text===success) sessionStorage.removeItem(slot);
+        // Keep the key for a replay of an already settled payout.
         sessionStorage.removeItem(pending);
       }
       if (current!==revision) return;

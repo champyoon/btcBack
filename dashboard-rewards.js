@@ -71,7 +71,7 @@
     field('current_value_krw').textContent = '-';
     field('current_value_krw').classList.remove('is-message');
     clearQuote();
-    for (const name of ['total_sats_earned','btc_amount']) field(name).textContent = '-';
+    for (const name of ['total_sats_earned','btc_amount','paid_sats','available_sats']) field(name).textContent = '-';
     field('reward_history').replaceChildren();
     message.textContent = 'Reward를 불러오고 있습니다.';
     message.classList.remove('error');
@@ -133,11 +133,28 @@
       if (priceController === controller) priceController = undefined;
     }
   }
+  async function loadPayoutBalance(client, userId, current) {
+    try {
+      const session = await client.auth.getSession();
+      if (current !== revision) return;
+      if (session.error || session.data?.session?.user?.id !== userId) throw new Error('Session unavailable');
+      const { data, error } = await client.rpc('get_payout_balance').abortSignal(AbortSignal.timeout(10000));
+      if (current !== revision) return;
+      if (error) throw error;
+      const paid = sats(data.paid_sats), available = sats(data.available_sats);
+      field('paid_sats').textContent = format(paid) + ' sats';
+      field('available_sats').textContent = format(available) + ' sats';
+    } catch {
+      if (current !== revision) return;
+      for (const name of ['paid_sats','available_sats']) field(name).textContent = '조회 실패';
+    }
+  }
   async function load(client, userId) {
     reset();
     const current = revision;
     try {
       if (!userId) throw new Error('User unavailable');
+      void loadPayoutBalance(client, userId, current);
       const rows = [], ids = new Set();
       let total;
       // Fetch every row, including data beyond PostgREST's per-request limit.
@@ -159,7 +176,7 @@
       } while (rows.length < total);
       if (current !== revision) return;
       // Current reward rows already contain net sats after partial cancellations.
-      const earned = rows.filter(row => ['PENDING','CONFIRMED','PAID'].includes(row.status)).reduce((sum,row) => sum + row.amount, 0n);
+      const earned = rows.filter(row => row.status === 'CONFIRMED').reduce((sum,row) => sum + row.amount, 0n);
       field('total_sats_earned').textContent = format(earned);
       field('btc_amount').textContent = `${earned / 100000000n}.${String(earned % 100000000n).padStart(8,'0')}`;
       historyRows = rows;

@@ -7,6 +7,7 @@
   const retry = get('payout-retry');
   const message = get('payout-message');
   const receive = document.querySelector('.receive');
+  const complete = get('payout-complete');
   const payoutPath = 'https://pqlombgqscbacjkudirl.supabase.co/functions/v1/lightning-payout';
   const notice = get('payout-notice');
   const progress = 'Bitcoin 지급을 진행하고 있습니다.';
@@ -19,6 +20,7 @@
   const format = sats => sats.toLocaleString('ko-KR') + ' sats';
   const addressPattern = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
   let revision = 0, member = null, available = 0n, minimum = 0n;
+  let completedMember = null;
 
   function error(input, target, text) {
     input.setAttribute('aria-invalid', String(Boolean(text)));
@@ -47,6 +49,25 @@
     validateAmount();
   });
   retry.addEventListener('click', () => { if (member) void load(member); });
+
+  // The dispatch response confirms the exact request but carries no amount.
+  // Only corroborate a success response with the member's read-only ledger.
+  async function confirmedAmount(session, requested) {
+    const url = new URL('/rest/v1/payouts', ADMIN_SUPABASE_URL);
+    url.search = new URLSearchParams({
+      select:'user_id,status,amount_sats', user_id:'eq.' + session.user.id,
+      status:'eq.SUCCEEDED', order:'completed_at.desc.nullslast,id.desc', limit:'1'
+    });
+    const response = await fetch(url, {
+      headers:{apikey:ADMIN_SUPABASE_KEY,Authorization:'Bearer ' + session.access_token},
+      redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)
+    });
+    if (!response.ok) throw Error();
+    const rows = await response.json();
+    if (!Array.isArray(rows) || rows.length !== 1 || rows[0]?.user_id !== session.user.id ||
+        rows[0].status !== 'SUCCEEDED' || String(rows[0].amount_sats) !== String(requested)) throw Error();
+    return parseSats(String(rows[0].amount_sats));
+  }
 
   receive.addEventListener('click', async () => {
     if (receive.disabled || !member) return;
@@ -79,6 +100,11 @@
         return;
       }
       payload.idempotency_key = sessionStorage.getItem(slot) || crypto.randomUUID();
+      const completed = slot + '-completed';
+      if (sessionStorage.getItem(completed) === payload.idempotency_key) {
+        message.textContent = '이미 지급 완료된 요청입니다. My BTCBack에서 지급 내역을 확인해 주세요.';
+        return;
+      }
       sessionStorage.setItem(slot,payload.idempotency_key);
       // Lock before sending. A lost response must survive a reload in this tab.
       sessionStorage.setItem(pending,payload.idempotency_key);
@@ -99,15 +125,29 @@
         sessionStorage.removeItem(pending);
         if (current!==revision) return;
         amount.disabled = address.disabled = max.disabled = receive.disabled = false;
-        message.textContent = result.message;
+        message.textContent = '지급이 취소되었습니다. ' + result.message;
         return;
       }
       const messageOnly = typeof result?.message==='string' && Object.keys(result).length===1;
+      if (response.status===200 && messageOnly && result.message===success) {
+        const paid = await confirmedAmount(session, payload.amount_sats);
+        if (sessionStorage.getItem(pending)!==payload.idempotency_key ||
+            sessionStorage.getItem(slot)!==payload.idempotency_key) throw Error();
+        sessionStorage.setItem(completed, payload.idempotency_key);
+        sessionStorage.removeItem(pending);
+        completedMember = session.user.id;
+        if (current!==revision) return;
+        message.textContent = success;
+        get('completed-sats').textContent = format(paid);
+        get('completed-btc').textContent = `${paid / 100000000n}.${String(paid % 100000000n).padStart(8,'0')} BTC`;
+        complete.showModal();
+        return;
+      }
       let text = unknown;
       if (response.status===403 && result?.error==='payout_disabled') text=notice.textContent;
       else if (response.status===401 || response.status===403) text=login;
       else if (response.status===400 && messageOnly && rejected.has(result.message)) text=result.message;
-      else if (response.status===200 && messageOnly && [success,progress,failure].includes(result.message)) text=result.message;
+      else if (response.status===200 && messageOnly && [progress,failure].includes(result.message)) text=result.message;
       if (text!==unknown && text!==progress && sessionStorage.getItem(pending)===payload.idempotency_key) {
         // Keep the key for a replay of an already settled payout.
         sessionStorage.removeItem(pending);
@@ -122,6 +162,8 @@
 
   function reset() {
     ++revision;
+    complete.close();
+    get('completed-sats').textContent = get('completed-btc').textContent = '';
     member = null;
     notice.hidden = true;
     receive.disabled = true;
@@ -140,6 +182,7 @@
   async function load(userId) {
     reset();
     member = userId;
+    if (userId !== completedMember) completedMember = null;
     const current = revision;
     message.textContent = '잔액을 확인하고 있습니다.';
     try {
@@ -171,6 +214,11 @@
       if (sessionStorage.getItem(pendingSlot(userId)) ||
           (result.reserved_sats !== undefined && parseSats(result.reserved_sats)>0n)) {
         message.textContent = unknown;
+        return;
+      }
+      // A visibility or token refresh must not reopen the form after success.
+      if (userId === completedMember) {
+        message.textContent = success;
         return;
       }
       notice.hidden = result.reservations_enabled===true;

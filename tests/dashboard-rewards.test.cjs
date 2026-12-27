@@ -401,6 +401,43 @@ window.supabase={createClient:()=>({auth:{
  assert.equal(await amount.getAttribute('aria-invalid'),'true');
  await amount.fill('751');assert.equal(await page.innerText('#amount-error'),'출금 가능 Bitcoin을 초과했습니다.');
  await address.fill('member@wallet.example');
+ payout={available_sats:'1400',pending_sats:'0',minimum_sats:'1000',reservations_enabled:true};
+ const completedRow={id:'paid-1400',user_id:'member-a',status:'SUCCEEDED',amount_sats:1400,created_at:'2026-12-27T13:00:00Z'};
+ let sends=0,reads=0;
+ const api='https://pqlombgqscbacjkudirl.supabase.co';
+ const cors={'Access-Control-Allow-Origin':'*'};
+ await page.route(api+'/functions/v1/lightning-payout',r=>{
+   assert.equal(r.request().postDataJSON().amount_sats,1400);
+   sends++;
+   return r.fulfill({json:{message:'Bitcoin 지급이 완료되었습니다.'},headers:cors});
+ });
+ await page.route(api+'/rest/v1/payouts?*',r=>{
+   reads++;
+   return r.fulfill({json:[completedRow],headers:cors});
+ });
+ await page.reload();await page.click('#payout-max');
+ await address.fill('fixture@walletofsatoshi.com');
+ await page.click('.receive');
+ const receipt=page.locator('#payout-complete');
+ await receipt.waitFor();
+ assert.equal(await page.innerText('#completed-sats'),'1,400 sats');
+ assert.equal(await page.innerText('#completed-btc'),'0.00001400 BTC');
+ assert(await page.isDisabled('.receive'));
+ for(const width of [320,390,768,1440]){
+   await page.setViewportSize({width,height:width===320?568:900});
+   assert(await receipt.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.getBoundingClientRect().width<innerWidth&&el.querySelector('a').getBoundingClientRect().bottom<=innerHeight));
+   await receipt.screenshot({path:path.join(require('node:os').tmpdir(),`btcback-complete-${width}.png`)});
+ }
+ await page.route('https://cdn.jsdelivr.net/**',r=>r.fulfill({contentType:'application/javascript',body:mock+
+   'window.balance={paid_sats:"2400",available_sats:"0"};window.rows='+JSON.stringify([row('earned','CONFIRMED',2400)])+
+   ';window.payoutRows='+JSON.stringify([completedRow])+';'}));
+ await receipt.locator('a').click();await page.waitForURL('**/dashboard.html');await ready();
+ assert.equal(await value('total_sats_earned'),'2,400');
+ assert.equal(await value('paid_sats'),'2,400 sats');assert.equal(await value('available_sats'),'0 sats');
+ await page.click('#payout-title');assert.match(await value('payout_history'),/1,400 sats/);
+ assert.equal(await payouts.locator('small').innerText(),'지급 완료');
+ await page.goBack();await page.waitForURL('**/payout.html');
+ await page.reload();assert(await receipt.isHidden());assert.equal(sends,1);assert.equal(reads,1);
  await page.click('#member-logout');await page.waitForURL('**/login.html');
  const beforeGuest=payoutCalls;
  await page.addInitScript(()=>Object.defineProperty(window,'userId',{get:()=>null,set:()=>{}}));

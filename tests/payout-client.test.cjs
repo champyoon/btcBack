@@ -15,6 +15,8 @@ test('isolated payout browser: policy, authenticated requests and uncertain outc
   page.setDefaultTimeout(15000);
   let enabled=false,reserved='0',session='valid',status=200,result={message:success};
   const requests=[];
+  const paid={user_id:'a',amount_sats:3700,status:'SUCCEEDED'};
+  let ledger=[paid],reads=0;
   const origin='https://btcback.kr';
   await page.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url());
@@ -29,6 +31,15 @@ test('isolated payout browser: policy, authenticated requests and uncertain outc
       return route.fulfill({status,json:result,headers});
     }
     if(url.origin!==origin)return route.abort();
+    if(url.pathname==='/rest/v1/payouts'){
+      reads++;
+      assert.equal(req.method(),'GET');
+      assert.equal(req.headers().authorization,'Bearer fixture-jwt');
+      assert.equal(url.searchParams.get('user_id'),'eq.a');
+      assert.equal(url.searchParams.get('status'),'eq.SUCCEEDED');
+      assert.equal(url.searchParams.get('limit'),'1');
+      return route.fulfill({status:ledger?200:503,json:ledger??{}});
+    }
     if(url.pathname==='/payout.html')return route.fulfill({path:'payout.html',contentType:'text/html'});
     if(url.pathname==='/dashboard-payout.js')return route.fulfill({path:'dashboard-payout.js',contentType:'application/javascript'});
     if(url.pathname==='/member-auth.js')return route.fulfill({contentType:'application/javascript',body:`
@@ -100,6 +111,40 @@ test('isolated payout browser: policy, authenticated requests and uncertain outc
   status=200;result={message:success};
   assert.deepEqual((await submit(success)).body,body);
   assert(await page.isHidden('#payout-notice'));
+  const dialog=page.locator('#payout-complete');
+  assert(await dialog.isVisible());
+  assert.equal(await dialog.locator('strong').innerText(),'3,700 sats');
+  assert.equal(await page.innerText('#completed-btc'),'0.00003700 BTC');
+  assert.equal(reads,1);
+  await page.keyboard.press('Escape');
+  assert(await page.isDisabled('.receive'));
+  await page.evaluate(()=>BTCBackPayout.load('a'));
+  await wait(success);assert(await dialog.isHidden());assert(await page.isDisabled('.receive'));
+  const sent=requests.length;
+  await page.reload();
+  await page.fill('#payout-amount','3700');await page.fill('#payout-address','test@wallet.example');
+  await page.click('.receive');
+  await wait('이미 지급 완료된 요청입니다. My BTCBack에서 지급 내역을 확인해 주세요.');
+  assert(await dialog.isHidden());assert.equal(requests.length,sent);
+  for(const rows of [null,[],[{...paid,user_id:'b'}],[{...paid,amount_sats:3701}],
+    ...['RESERVED','SENDING','UNKNOWN','FAILED','CANCELLED'].map(state=>[{...paid,status:state}])]){
+    await page.evaluate(()=>sessionStorage.clear());
+    ledger=rows;
+    await submit(unknown);
+    assert(await dialog.isHidden());
+    assert(await page.evaluate(()=>!!sessionStorage.getItem('btcback-payout-unresolved-a')));
+  }
+  ledger=[paid];
+  const readCount=reads;
+  await page.evaluate(()=>sessionStorage.clear());
+  const failure='현재 Bitcoin 지급이 어렵습니다. 잠시 후 다시 시도해 주세요.';
+  result={message:failure};
+  await submit(failure);assert(await dialog.isHidden());
+  await page.evaluate(()=>sessionStorage.clear());
+  result={message:failure,status:'CANCELLED'};
+  await go();await page.fill('#payout-amount','1400');await page.fill('#payout-address','test@wallet.example');
+  await page.click('.receive');await wait('지급이 취소되었습니다. '+failure);
+  assert(await dialog.isHidden());assert(await page.isEnabled('.receive'));
 
   for(const [code,json,expected] of [[202,{message:unknown},unknown],[200,{message:unknown},unknown],
       [200,{message:'Bitcoin 지급을 진행하고 있습니다.'},'Bitcoin 지급을 진행하고 있습니다.'],
@@ -108,6 +153,7 @@ test('isolated payout browser: policy, authenticated requests and uncertain outc
     await page.evaluate(()=>sessionStorage.clear()); // independent simulated tab session
     status=code;result=json;
     await submit(expected);
+    assert(await dialog.isHidden());assert.equal(reads,readCount);
     const before=requests.length;
     assert.equal(await page.innerText('#available-sats'),'4,100 sats');
     const stored=await page.evaluate(()=>JSON.stringify(sessionStorage));

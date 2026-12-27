@@ -13,11 +13,13 @@
     .container { width:min(1320px,calc(100% - 96px)); margin-inline:auto; }
     main { padding-block:36px 44px; }
     h1 { margin:0; font-size:28px; line-height:1.4; word-break:keep-all; }
-    main.container { max-width:860px; }
+    main.container { max-width:1160px; }
     .back-link { display:inline-flex; align-items:center; min-height:44px; color:var(--muted); font-size:14px; }
     .back-link:hover { color:var(--orange); }
     #payout-message:empty { display:none; }
-    .payout { padding:clamp(18px,3%,32px); background:#131519; border:1px solid var(--line); border-radius:8px; }
+    .payout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:auto 1fr; column-gap:clamp(24px,4vw,56px); padding:clamp(18px,3%,32px); background:#131519; border:1px solid var(--line); border-radius:8px; }
+    .payout > * { min-width:0; }
+    .payout-grid > div:nth-child(n+3) { grid-column:1/-1; }
     .payout-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px 32px; margin:20px 0; }
     .payout-grid > div { min-width:0; }
     .payout label,.payout small,.payout p { display:block; font-size:13px; line-height:1.6; }
@@ -35,7 +37,45 @@
     .payout .receive { background:var(--orange); color:#15100a; border:0; font-weight:700; width:100%; }
     .payout .notice { text-align:center; }
     .payout .notice[hidden] { display:none; }
+    .payout #wallet-support { color:#f5b565; }
+    .wallet-guide { grid-column:2; grid-row:1/3; border-left:1px solid var(--line); padding-left:clamp(24px,3vw,40px); word-break:keep-all; overflow-wrap:anywhere; }
+    .wallet-intro { display:flex; align-items:center; gap:12px; }
+    .wallet-intro img { flex:none; }
+    .wallet-guide h2 { font-size:19px; margin:0; }
+    .wallet-guide p { color:#b6bac3; }
+    .wallet-stores { display:flex; gap:10px; margin:18px 0 6px; }
+    .wallet-stores a { flex:1; padding:12px 2px; border:1px solid #44474d; border-radius:6px; background:var(--bg); font-size:14px; font-weight:600; text-align:center; }
+    .wallet-stores a:hover { border-color:var(--orange); }
+    .wallet-steps { margin:0; list-style:none; padding:0; }
+    .wallet-steps li { display:grid; grid-template-columns:minmax(0,1fr) 46%; align-items:center; gap:14px; padding:16px 0; border-bottom:1px solid var(--line); }
+    .wallet-steps h3 { margin:0; font-size:15px; line-height:1.5; }
+    .wallet-steps h3 span { display:block; color:var(--orange); font-size:11px; margin-bottom:3px; }
+    .wallet-steps img { display:block; width:100%; height:auto; border-radius:6px; }
+    .wallet-steps .store-shot { width:min(100%,134px); justify-self:center; }
+    .wallet-shot { position:relative; }
+    .wallet-shot::after { content:""; position:absolute; inset:12% 50% 12% 0; border:2px solid var(--orange); border-radius:8px; pointer-events:none; }
+    .wallet-shot.copy::after { inset:39% 51% 6% 5%; }
+    .wallet-shot.copy::before { content:""; position:absolute; inset:0 15% 64% 0; border-bottom:2px solid var(--orange); }
+    .wallet-guide .wallet-safety { margin-top:14px; color:var(--muted); font-size:12px; }
+    .payout .guide-toggle { display:none; }
+    @media(max-width:960px) {
+      .payout { display:block; max-width:690px; margin-inline:auto; }
+      .wallet-guide { border:0; padding:0; margin-bottom:18px; }
+      .payout .guide-toggle { display:flex; justify-content:space-between; align-items:center; width:100%; }
+      .guide-toggle::after { content:"+"; font-size:19px; }
+      .guide-toggle[aria-expanded="true"]::after { content:"−"; }
+      .guide-toggle[aria-expanded="false"] + #wallet-instructions { display:none; }
+      .wallet-guide h2 { display:none; }
+      .wallet-intro p { margin:0; }
+      #wallet-instructions { padding:20px 0 4px; }
+    }
     @media(max-width:700px) { .payout-grid { grid-template-columns:minmax(0,1fr); gap:16px; } }
+    @media(max-width:520px) {
+      .wallet-steps li { grid-template-columns:minmax(0,1fr); }
+      .wallet-shot { width:min(100%,280px); justify-self:center; }
+      .wallet-steps .store-shot { width:min(100%,190px); }
+      #payout-address::placeholder { font-size:13px; }
+    }
     footer { border-top:1px solid var(--line); }
     .footer-inner { display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px 20px; padding-block:24px; color:#747a83; font-size:11px; }
     @media(max-width:1150px) { .container { width:calc(100% - 56px); } }
@@ -76,6 +116,7 @@
   <main class="container" id="member-dashboard" hidden>
     <a class="back-link" href="dashboard.html">← My BTCBack으로 돌아가기</a>
     <section class="payout" aria-labelledby="payout-title">
+      <div>
       <h1 id="payout-title">Bitcoin 받기</h1>
       <p id="payout-message" role="status"></p>
       <button id="payout-retry" type="button" hidden>다시 조회</button>
@@ -97,15 +138,55 @@
         <div>
           <label for="payout-address">Lightning Address</label>
           <div class="payout-entry">
-            <input id="payout-address" type="text" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="name@wallet.example" required disabled aria-describedby="address-error">
+            <input id="payout-address" type="text" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="내 주소@walletofsatoshi.com" required disabled aria-describedby="wallet-support address-error">
           </div>
+          <small id="wallet-support">현재 Wallet of Satoshi 지갑만 지원합니다.</small>
           <small class="invalid" id="address-error" aria-live="polite"></small>
         </div>
       </div>
+      </div>
+      <aside class="wallet-guide" aria-label="Wallet of Satoshi 이용 안내">
+        <button type="button" class="guide-toggle" aria-expanded="false" aria-controls="wallet-instructions">지갑이 없으신가요?</button>
+        <div id="wallet-instructions">
+          <div class="wallet-intro">
+            <img src="assets/wos/icon.png" width="46" height="46" alt="Wallet of Satoshi 앱 아이콘">
+            <div><h2>Bitcoin 지갑이 없으신가요?</h2><p>Wallet of Satoshi로 간편하게 시작하세요.</p></div>
+          </div>
+          <div class="wallet-stores">
+            <a href="https://apps.apple.com/app/wallet-of-satoshi/id1438599608" target="_blank" rel="noopener noreferrer">App Store ↗</a>
+            <a href="https://play.google.com/store/apps/details?id=com.livingroomofsatoshi.wallet" target="_blank" rel="noopener noreferrer">Google Play ↗</a>
+          </div>
+          <!-- Official Google Play listing, walletofsatoshi.com home and support article 36000612407 (masked Receive detail). -->
+          <ol class="wallet-steps">
+            <li>
+              <div><h3><span>STEP 1</span>앱 설치</h3><p>위 링크에서 Wallet of Satoshi를 설치하고 앱 안내에 따라 지갑을 설정하세요.</p></div>
+              <img class="store-shot" src="assets/wos/store.png" width="390" height="380" alt="Google Play에서 검은 바탕에 노란 번개 아이콘이 있는 Wallet of Satoshi 설치 화면">
+            </li>
+            <li>
+              <div><h3><span>STEP 2</span>Receive 선택</h3><p>앱 홈 화면 왼쪽 아래에서 <b>Receive</b>를 누르세요.</p></div>
+              <div class="wallet-shot"><img src="assets/wos/home.png" width="900" height="230" alt="앱 홈 하단 왼쪽의 Receive 버튼"></div>
+            </li>
+            <li>
+              <div><h3><span>STEP 3</span>Lightning Address 복사</h3><p>QR 코드 아래 이메일 형태의 주소를 <b>Copy</b>로 복사해 BTCBack에 붙여넣으세요.</p></div>
+              <div class="wallet-shot copy"><img src="assets/wos/address.png" width="536" height="178" alt="Receive 화면의 @walletofsatoshi.com 주소와 그 아래 Copy 버튼"></div>
+            </li>
+          </ol>
+          <p>받기 전에 본인의 <b>@walletofsatoshi.com</b> 주소인지 확인하세요. 온체인 Bitcoin 주소나 금액이 지정된 결제 요청서(Invoice)는 사용할 수 없습니다.</p>
+          <p class="wallet-safety">셀프 커스터디 지갑의 복구 문구는 종이에 적어 안전하게 보관하고 누구에게도 공유하지 마세요.</p>
+        </div>
+      </aside>
+      <div>
       <button class="receive" type="button" disabled aria-describedby="payout-notice payout-message">Bitcoin 받기</button>
       <p class="notice" id="payout-notice" hidden>출금 기능을 준비 중입니다.</p>
+      </div>
     </section>
   </main>
+  <script>
+    const guideToggle = document.querySelector('.guide-toggle');
+    guideToggle.addEventListener('click', () => {
+      guideToggle.setAttribute('aria-expanded', String(guideToggle.getAttribute('aria-expanded') !== 'true'));
+    });
+  </script>
 <footer><div class="container footer-inner"><span>© 2026 BTCBack. All rights reserved.</span><span>Shop Today. Stack Tomorrow.</span></div><div class="footer-center"><nav class="policy-links" aria-label="정책 메뉴"><a href="terms.html">이용약관</a><a href="privacy.html">개인정보처리방침</a><a href="reward-policy.html">Reward Policy</a><a href="affiliate-disclosure.html">Affiliate Disclosure</a></nav><p class="footer-support">문의 <a href="mailto:support@btcback.kr">support@btcback.kr</a></p></div></footer>
 </body>
 </html>

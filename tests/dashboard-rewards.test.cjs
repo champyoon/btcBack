@@ -76,6 +76,7 @@ window.supabase={createClient:()=>({auth:{
  if(url.hostname==='ads-partners.coupang.com'&&url.pathname==='/banners/1026300'&&r.request().resourceType()==='image')return r.abort();
  if(url.hostname!=='btcback.test'){unexpected.push(url.pathname);return r.abort();}
  const file=url.pathname.slice(1);
+ if(file.startsWith('assets/wos/')&&file.endsWith('.png'))return r.fulfill({path:path.join(root,file),contentType:'image/png'});
  const body=file==='admin-config.js'?'const ADMIN_SUPABASE_URL="https://pqlombgqscbacjkudirl.supabase.co";const ADMIN_SUPABASE_KEY="sb_publishable_test";':fs.readFileSync(path.join(root,file),'utf8');
  return r.fulfill({body,contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html'});
  });
@@ -108,10 +109,33 @@ window.supabase={createClient:()=>({auth:{
  await address.press('Enter');
  assert(await page.isDisabled('.receive'));await page.locator('.receive').evaluate(el=>el.click());
  assert.equal(payoutCalls,1);assert.deepEqual(unexpected,[]);
+ const guide=page.locator('#wallet-instructions'),toggle=page.locator('.guide-toggle');
+ assert.equal(await address.getAttribute('placeholder'),'내 주소@walletofsatoshi.com');
+ assert.equal(await page.innerText('#wallet-support'),'현재 Wallet of Satoshi 지갑만 지원합니다.');
+ assert.deepEqual(await guide.locator('a').evaluateAll(links=>links.map(a=>a.href)),[
+   'https://apps.apple.com/app/wallet-of-satoshi/id1438599608',
+   'https://play.google.com/store/apps/details?id=com.livingroomofsatoshi.wallet'
+ ]);
  for(const width of [320,390,768,1440]){
-   await page.setViewportSize({width,height:900});
+   await page.setViewportSize({width,height:2000});
+   if(width<=960){
+     assert(await guide.isHidden());
+     assert(await page.evaluate(()=>document.querySelector('#payout-address').getBoundingClientRect().bottom<=document.querySelector('.guide-toggle').getBoundingClientRect().top&&document.querySelector('.guide-toggle').getBoundingClientRect().bottom<=document.querySelector('.receive').getBoundingClientRect().top));
+     await toggle.click();
+   }else{
+     assert(await toggle.isHidden());
+     assert(await page.evaluate(()=>document.querySelector('#payout-address').getBoundingClientRect().right<document.querySelector('#wallet-instructions').getBoundingClientRect().left));
+   }
+   assert(await guide.isVisible());
+   assert.equal(await guide.locator('img').count(),4);
+   assert(await guide.locator('img').evaluateAll(images=>images.every(i=>i.alt&&i.naturalWidth>0&&i.clientWidth>=46&&Math.abs(i.clientHeight-i.clientWidth*i.naturalHeight/i.naturalWidth)<1)));
    assert(await page.locator('.payout').evaluate(el=>el.scrollWidth<=el.clientWidth&&document.documentElement.scrollWidth<=innerWidth));
+   await page.evaluate(()=>window.scrollTo(0,0));
+   await page.locator('.payout').screenshot({path:path.join(require('node:os').tmpdir(),`btcback-guide-${width}.png`)});
+   if(width<=960){await toggle.click();assert(await guide.isHidden());}
+   assert.equal(await amount.inputValue(),'1250');assert.equal(await address.inputValue(),'member@wallet.example');
  }
+ assert.equal(payoutCalls,1);assert.deepEqual(unexpected,[]);
  await page.evaluate(()=>{window.memberStatus='PENDING';emit();});
  await page.waitForFunction(()=>document.querySelector('#member-status').textContent.includes('승인 대기'));
  assert(await page.locator('.payout').isHidden());

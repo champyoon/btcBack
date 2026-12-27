@@ -205,10 +205,25 @@ window.supabase={createClient:()=>({auth:{
    assert.equal(await value('available_sats'),available);
  };
  await checkBalance({paid_sats:'0',available_sats:'2400'},2400,'0 sats','2,400 sats');
+ priceBody.price=66700000;
  await checkBalance({paid_sats:'1000',available_sats:'1400'},2400,'1,000 sats','1,400 sats');
+ await valueIs('약 ₩1,601');
+ assert.equal(await value('btc_amount'),'0.00002400');
+ assert.equal(await value('available_btc'),'0.00001400 BTC');
+ assert.equal(await value('available_krw'),'약 ₩934');
+ assert.equal(await value('btc_krw_price'),'₩66,700,000');
+ priceBody.price=150000000;
+ await checkBalance({paid_sats:'2400',available_sats:'0'},2400,'2,400 sats','0 sats');
+ assert.equal(await value('available_btc'),'0.00000000 BTC');
+ assert.equal(await value('available_krw'),'약 ₩0');
  await checkBalance({paid_sats:'1000',available_sats:'1800'},2800,'1,000 sats','1,800 sats');
  await checkBalance({paid_sats:'1000',available_sats:'800',reserved_sats:'1000'},2800,'1,000 sats','800 sats');
+ await valueIs('약 ₩4,200');
+ assert.equal(await value('available_krw'),'약 ₩1,200');
  await checkBalance(null,2800,'조회 실패','조회 실패');
+ await valueIs('약 ₩4,200');
+ assert.equal(await value('available_btc'),'-');
+ assert.equal(await value('available_krw'),'-');
  await checkBalance({paid_sats:'0'},2800,'조회 실패','조회 실패');
  await checkBalance({paid_sats:'1000',available_sats:'1800'},2800,'1,000 sats','1,800 sats');
  await valueIs('약 ₩4,200');
@@ -223,10 +238,17 @@ window.supabase={createClient:()=>({auth:{
    await page.setViewportSize({width,height:1000});
    assert(await page.evaluate(()=>{
      const box=s=>document.querySelector(s).getBoundingClientRect();
-     const left=box('.earned-balance'),right=box('.earned-valuation'),note=box('.satoshi-note');
-     return box('.payout-summary').bottom<=box('.payout-link').top&&document.documentElement.scrollWidth<=innerWidth&&note.top>=Math.max(left.bottom,right.bottom)&&
+     const left=box('.earned-balance'),right=box('.available-balance'),note=box('.satoshi-note');
+     const [earned,available]=document.querySelectorAll('.sats-total');
+     const quote=box('.market-quote'),link=box('.available-balance .payout-link');
+     return getComputedStyle(earned).fontSize===getComputedStyle(available).fontSize&&
+       link.width>=right.width-66&&link.bottom<=right.bottom&&quote.top>=Math.max(left.bottom,right.bottom)&&
+       document.documentElement.scrollWidth<=innerWidth&&note.top>=quote.bottom&&
+       (innerWidth<=700||box('.earned-balance .sats-total').top===box('.available-balance .sats-total').top)&&
        (innerWidth<=700?left.bottom<=right.top:Math.abs(left.top-right.top)<1&&left.right<right.left);
    }),`integrated card layout at ${width}`);
+   await page.setViewportSize({width,height:1400});
+   await page.evaluate(()=>window.scrollTo(0,0));
    await page.locator('.earned').screenshot({path:path.join(require('node:os').tmpdir(),`btcback-earned-card-${width}.png`)});
  }
  priceBody={success:true,market:'KRW-BTC',price:150000000};
@@ -244,6 +266,9 @@ window.supabase={createClient:()=>({auth:{
    assert.equal(await page.locator('.history-list tbody tr').count(),3);assert.equal(await page.locator('#rewards-message.error').count(),0);
  }
  priceStatus=502;await refresh(pricingRows);await valueIs('현재 가치를 불러올 수 없습니다.');assert.equal(await value('btc_amount'),'0.00002000');
+ assert.equal(await value('available_sats'),'1,800 sats');
+ assert.equal(await value('available_btc'),'0.00001800 BTC');
+ assert.equal(await value('available_krw'),'현재 가치를 불러올 수 없습니다.');
  assert.equal(await page.locator('[data-field="price_time"]').isHidden(),true);
  assert.equal(await value('btc_krw_price'),'-');
  assert.equal(await page.locator('[data-field="price_time"]').getAttribute('datetime'),null);
@@ -332,12 +357,15 @@ window.supabase={createClient:()=>({auth:{
  await page.evaluate(()=>{foreign=true;rows=[{id:'other',user_id:'member-b',amount_sats:999999,status:'CONFIRMED',created_at:'2026-09-14'}];emit();});await page.locator('#rewards-message.error').waitFor();assert.equal(await page.locator('.history-list tbody tr').count(),0);
  await page.evaluate(()=>{foreign=false;rows=[];hold=true;window.holdBalance=true;emit();});await page.waitForFunction(()=>typeof release==='function'&&typeof releaseBalance==='function');assert.equal(await value('total_sats_earned'),'-');
  assert.equal(await value('paid_sats'),'-');assert.equal(await value('available_sats'),'-');
+ assert.equal(await value('available_btc'),'-');assert.equal(await value('available_krw'),'-');
  await page.evaluate(data=>{window.payoutRows=data;window.holdPayout=true;},payments);
  await page.click('#payout-title');assert.equal(await payoutNotice(),'지급 내역을 불러오는 중입니다.');
  await page.evaluate(()=>{userId='member-b';window.balance={paid_sats:'0',available_sats:'750'};rows=[];emit();});
  await ready();await page.click('#payout-title');await page.evaluate(()=>{release();releaseBalance();releasePayout();});
  assert.equal(await payouts.count(),1);assert.match(await value('payout_history'),/999,999/);
  assert.equal(await value('paid_sats'),'0 sats');assert.equal(await value('available_sats'),'750 sats');assert.equal(await value('total_sats_earned'),'0');
+ assert.equal(await value('available_btc'),'0.00000750 BTC');
+ await page.waitForFunction(()=>document.querySelector('[data-field="available_krw"]').textContent==='약 ₩1,125');
  const queries=await page.evaluate(()=>queries);assert.ok(queries.every(q=>q.owner&&q.options.count==='exact'&&q.sort[0][0]==='created_at'&&q.sort[0][1].ascending===false));
  assert.equal(payoutCalls,3);
  payout={available_sats:'750',pending_sats:'0',minimum_sats:'1000',reservations_enabled:false};

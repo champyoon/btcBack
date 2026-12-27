@@ -37,7 +37,7 @@ const root = path.join(__dirname, '..');
           assert.equal(await page.locator('.brand-message').innerText(),'Shop. Earn Bitcoin.');
           assert.equal(await page.locator('#earned-title').innerText(),'Bitcoin Earned · 누적 적립');
           await page.waitForFunction(()=>document.querySelector('[data-field="total_sats_earned"]').textContent==='0');
-          assert.match(await page.locator('.sats-total').innerText(),/0\s+sats/);
+          assert.match(await page.locator('.earned-balance .sats-total').innerText(),/0\s+sats/);
           assert((await page.locator('main').innerText()).includes('0.00000000 BTC'));
           assert.equal(await page.locator('.demo-badge').count(),0);
         }

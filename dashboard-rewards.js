@@ -138,10 +138,11 @@
     historyTabs[0].click();
     historyRows = []; visibleCount = 10; more.hidden = true;
     priceController?.abort();
-    field('current_value_krw').textContent = '-';
-    field('current_value_krw').classList.remove('is-message');
     clearQuote();
-    for (const name of ['total_sats_earned','btc_amount','paid_sats','available_sats']) field(name).textContent = '-';
+    for (const name of ['total_sats_earned','btc_amount','current_value_krw','paid_sats','available_sats','available_btc','available_krw']) {
+      field(name).textContent = '-';
+      field(name).classList.remove('is-message');
+    }
     field('reward_history').replaceChildren();
     message.textContent = 'Reward를 불러오고 있습니다.';
     message.classList.remove('error');
@@ -163,11 +164,10 @@
     else numerator *= 10n ** BigInt(-scale);
     return (numerator + denominator / 2n) / denominator;
   }
-  async function loadCurrentValue(earned, current) {
-    const value = field('current_value_krw');
-    if (earned === 0n) { value.textContent = '약 ₩0'; return; }
-    value.textContent = '불러오는 중...';
-    value.classList.add('is-message');
+  function formatBtc(amount) {
+    return `${amount / 100000000n}.${String(amount % 100000000n).padStart(8,'0')}`;
+  }
+  async function loadQuote(current) {
     const controller = new AbortController();
     priceController = controller;
     const timer = setTimeout(() => controller.abort(), 10000);
@@ -184,26 +184,23 @@
       const age = Date.now() - priceAt;
       if (!Number.isFinite(priceAt) || age > 300000 || age < -30000) throw new Error('Stale price');
       if (current !== revision) return;
-      value.textContent = `약 ₩${format(currentWon(earned, data.price))}`;
-      value.classList.remove('is-message');
       field('btc_krw_price').textContent = `₩${data.price.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
       const time = field('price_time');
       time.dateTime = data.price_at;
       time.textContent = `${new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(priceAt))} 기준 (KST)`;
       time.title = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(priceAt));
       time.hidden = false;
+      return data.price;
     } catch {
       if (current !== revision) return;
       console.error('[BTCBack price] Current value unavailable');
-      value.textContent = '현재 가치를 불러올 수 없습니다.';
-      value.classList.add('is-message');
       clearQuote();
     } finally {
       clearTimeout(timer);
       if (priceController === controller) priceController = undefined;
     }
   }
-  async function loadPayoutBalance(client, userId, current) {
+  async function loadPayoutBalance(client, userId, current, showWon) {
     try {
       const session = await client.auth.getSession();
       if (current !== revision) return;
@@ -213,19 +210,38 @@
       if (error) throw error;
       const paid = sats(data.paid_sats), available = sats(data.available_sats);
       field('paid_sats').textContent = format(paid) + ' sats';
-      field('available_sats').textContent = format(available) + ' sats';
+      const unit = document.createElement('span');
+      unit.className = 'unit';
+      unit.textContent = 'sats';
+      field('available_sats').replaceChildren(format(available) + ' ', unit);
+      field('available_btc').textContent = formatBtc(available) + ' BTC';
+      void showWon('available_krw', available);
     } catch {
       if (current !== revision) return;
+      field('available_sats').classList.add('is-message');
       for (const name of ['paid_sats','available_sats']) field(name).textContent = '조회 실패';
     }
   }
   async function load(client, userId) {
     reset();
     const current = revision;
+    // Both independent reads share one quote for this dashboard load only.
+    let quote;
+    async function showWon(name, amount) {
+      const value = field(name);
+      if (amount === 0n) { value.textContent = '약 ₩0'; return; }
+      value.textContent = '불러오는 중...';
+      value.classList.add('is-message');
+      quote ??= loadQuote(current);
+      const price = await quote;
+      if (current !== revision) return;
+      value.textContent = price ? `약 ₩${format(currentWon(amount, price))}` : '현재 가치를 불러올 수 없습니다.';
+      value.classList.toggle('is-message', !price);
+    }
     try {
       if (!userId) throw new Error('User unavailable');
       payoutPage = { client, userId, offset:0, ids:new Set(), done:false };
-      void loadPayoutBalance(client, userId, current);
+      void loadPayoutBalance(client, userId, current, showWon);
       const rows = [], ids = new Set();
       let total;
       // Fetch every row, including data beyond PostgREST's per-request limit.
@@ -249,11 +265,11 @@
       // Current reward rows already contain net sats after partial cancellations.
       const earned = rows.filter(row => row.status === 'CONFIRMED').reduce((sum,row) => sum + row.amount, 0n);
       field('total_sats_earned').textContent = format(earned);
-      field('btc_amount').textContent = `${earned / 100000000n}.${String(earned % 100000000n).padStart(8,'0')}`;
+      field('btc_amount').textContent = formatBtc(earned);
       historyRows = rows;
       renderHistory();
       message.textContent = '';
-      void loadCurrentValue(earned, current);
+      void showWon('current_value_krw', earned);
     } catch (error) {
       if (current !== revision) return;
       // Never log raw server messages, row data, session details or credentials.

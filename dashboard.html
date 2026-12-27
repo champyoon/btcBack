@@ -22,14 +22,15 @@
     .sats-total .unit { font-size:24px; font-weight:600; }
     .btc-total { font-size:20px; margin:14px 0 0; }
     .earned { border:1px solid var(--line); border-radius:8px; }
-    .earned-overview { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:32px; }
-    .earned-balance,.earned-valuation { min-width:0; }
-    .earned-valuation { padding-left:32px; border-left:1px solid var(--line); }
-    .valuation-total { margin:0; font-size:32px; font-weight:700; line-height:1.35; font-variant-numeric:tabular-nums; }
-    .valuation-total.is-message { font-size:14px; font-weight:400; color:var(--muted); }
-    .market-quote { margin-top:24px; }
-    .market-label { margin:0 0 6px; color:var(--muted); font-size:12px; }
-    .market-price { margin:0 0 4px; font-size:18px; font-weight:600; font-variant-numeric:tabular-nums; }
+    .earned-overview { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:32px; overflow-wrap:anywhere; }
+    .earned-balance,.available-balance { display:flex; flex-direction:column; min-width:0; padding:24px 0; }
+    .available-balance { padding-inline:clamp(18px,2vw,32px); background:rgba(247,147,26,.055); box-shadow:inset 0 0 0 1px rgba(247,147,26,.3); border-radius:8px; }
+    .available-balance .metric-label { color:#f5b565; }
+    .valuation-total { margin:6px 0 22px; font-size:15px; color:#b7bbc3; line-height:1.5; font-variant-numeric:tabular-nums; }
+    .valuation-total.is-message,.sats-total.is-message { font-size:14px; font-weight:400; color:var(--muted); }
+    .market-quote { display:flex; align-items:center; flex-wrap:wrap; gap:4px 14px; margin-top:20px; overflow-wrap:anywhere; }
+    .market-label { margin:0; color:var(--muted); font-size:12px; }
+    .market-price { margin:0; font-size:16px; font-weight:600; font-variant-numeric:tabular-nums; }
     .satoshi-note { margin-top:28px; padding:20px 0 0; border-top:1px solid #443321; display:flex; align-items:flex-start; gap:14px; background:linear-gradient(180deg,rgba(247,147,26,.04),transparent); }
     .bitcoin-symbol { flex:0 0 36px; height:36px; display:grid; place-items:center; border-radius:50%; background:var(--orange); color:#16100a; font-size:24px; font-weight:700; }
     .satoshi-note > div { min-width:0; }
@@ -37,13 +38,11 @@
     .satoshi-description { margin:0; font-size:12px; line-height:1.8; color:var(--muted); word-break:keep-all; overflow-wrap:anywhere; }
     .current-value { margin:0; color:var(--muted); font-size:13px; line-height:1.7; overflow-wrap:anywhere; }
     .reward-history { margin-top:24px; }
-    .payout-link { display:inline-flex; align-items:center; justify-content:center; margin-top:20px; min-height:46px; padding:0 24px; background:var(--orange); color:#15100a; border-radius:6px; font-size:15px; font-weight:700; }
-    .payout-summary { display:flex; flex-wrap:wrap; gap:12px 28px; margin:18px 0 0; padding-top:16px; border-top:1px solid var(--line); }
-    .payout-summary div { min-width:0; }
+    .payout-link { display:flex; align-items:center; justify-content:center; margin-top:auto; min-height:46px; padding:0 24px; background:var(--orange); color:#15100a; border-radius:6px; font-size:15px; font-weight:700; }
+    .payout-summary { margin:auto 0 0; padding-top:14px; border-top:1px solid var(--line); }
     .payout-summary dt { color:var(--muted); font-size:13px; }
     .payout-summary dd { margin:4px 0 0; font-size:16px; font-weight:700; overflow-wrap:anywhere; }
     .payout-link:hover { background:#ffab43; }
-    @media(max-width:700px) { .payout-link { width:100%; } }
     h2 { font-size:15px; font-weight:600; margin:0; }
     .history-switch { display:flex; gap:clamp(12px,3vw,28px); border-bottom:1px solid var(--line); }
     .history-switch button { padding:0 0 12px; background:none; border:0; border-bottom:2px solid transparent; color:var(--muted); font:inherit; font-size:clamp(13px,4vw,15px); font-weight:600; cursor:pointer; }
@@ -91,8 +90,9 @@
       .sats-total { font-size:42px; }
       .sats-total .unit { font-size:20px; }
       .earned-overview { grid-template-columns:minmax(0,1fr); gap:24px; }
-      .earned-valuation { padding:24px 0 0; border-left:0; border-top:1px solid var(--line); }
-      .valuation-total { font-size:28px; }
+      .earned-balance { padding:0; }
+      .available-balance { padding:18px; }
+      .btc-total { font-size:17px; }
       .satoshi-note { gap:10px; }
       .satoshi-equation { font-size:14px; }
       .footer-inner { font-size:10px; }
@@ -139,22 +139,24 @@
         <h2 class="metric-label" id="earned-title">Bitcoin Earned · 누적 적립</h2>
         <p class="sats-total"><span data-field="total_sats_earned">-</span> <span class="unit">sats</span></p>
         <p class="btc-total"><span data-field="btc_amount">-</span> BTC</p>
+        <p class="valuation-total" data-field="current_value_krw" role="status">-</p>
         <dl class="payout-summary" aria-live="polite">
-          <div><dt>지급 완료</dt><dd data-field="paid_sats">-</dd></div>
-          <div><dt>출금 가능</dt><dd data-field="available_sats">-</dd></div>
+          <dt>지급 완료</dt><dd data-field="paid_sats">-</dd>
         </dl>
+      </div>
+      <div class="available-balance">
+        <h2 class="metric-label">출금 가능 Bitcoin</h2>
+        <p class="sats-total" data-field="available_sats" role="status">-</p>
+        <p class="btc-total" data-field="available_btc">-</p>
+        <p class="valuation-total" data-field="available_krw" role="status">-</p>
         <a class="payout-link" href="payout.html">Bitcoin 받기</a>
       </div>
-      <div class="earned-valuation" aria-labelledby="valuation-title">
-        <h2 class="metric-label" id="valuation-title">현재 가치 (KRW)</h2>
-        <p class="valuation-total" data-field="current_value_krw" role="status" aria-live="polite">-</p>
+      </div>
         <div class="market-quote">
           <p class="market-label">BTC/KRW (Upbit)</p>
           <p class="market-price" data-field="btc_krw_price">-</p>
           <time class="current-value" data-field="price_time" hidden></time>
         </div>
-      </div>
-      </div>
       <div class="satoshi-note">
         <span class="bitcoin-symbol" aria-hidden="true">₿</span>
         <div>

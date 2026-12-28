@@ -4,7 +4,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const endpoint='https://pqlombgqscbacjkudirl.supabase.co/functions/v1/lightning-payout';
 const success='Bitcoin 지급이 완료되었습니다.';
-const unknown='지급 상태를 확인 중입니다. 다시 요청하지 마세요.';
+const unknown='지급 결과를 확인하고 있습니다. 중복 요청하지 마세요.';
 const disabled='출금 기능을 준비 중입니다.';
 const login='로그인 상태를 확인해 주세요.';
 
@@ -147,7 +147,7 @@ test('isolated payout browser: policy, authenticated requests and uncertain outc
   assert(await dialog.isHidden());assert(await page.isEnabled('.receive'));
 
   for(const [code,json,expected] of [[202,{message:unknown},unknown],[200,{message:unknown},unknown],
-      [200,{message:'Bitcoin 지급을 진행하고 있습니다.'},'Bitcoin 지급을 진행하고 있습니다.'],
+      [200,{message:'Bitcoin 지급을 진행하고 있습니다.'},unknown],
       [200,{message:success,error:'unverified'},unknown],[503,{message:success},unknown],
       [200,{message:'private detail'},unknown],['timeout',null,unknown]]){
     await page.evaluate(()=>sessionStorage.clear()); // independent simulated tab session
@@ -164,4 +164,26 @@ test('isolated payout browser: policy, authenticated requests and uncertain outc
     assert.equal(requests.length,before);
     assert.equal(await page.evaluate(()=>JSON.stringify(sessionStorage)),stored);
   }
+  await page.evaluate(()=>sessionStorage.clear());
+  status=202;result={message:unknown};
+  let release;
+  const gate=new Promise(resolve=>release=resolve);
+  await page.route(endpoint,async route=>{await gate;await route.fallback();});
+  await go();await page.fill('#payout-amount','1400');await page.fill('#payout-address','test@wallet.example');
+  await page.evaluate(()=>{
+    const schedule=window.setTimeout,cancel=window.clearTimeout;
+    window.setTimeout=(fn,ms,...args)=>{
+      const id=schedule(fn,ms,...args);
+      if(ms===10000)window.hintId=id;
+      return id;
+    };
+    window.clearTimeout=id=>{if(id&&id===window.hintId)window.cleaned=true;cancel(id);};
+  });
+  await page.click('.receive');await page.locator('#payout-processing').waitFor();
+  await page.evaluate(()=>BTCBackPayout.reset());
+  assert(await dialog.isHidden());assert(await page.evaluate(()=>window.cleaned));
+  assert.equal(await page.textContent('#requested-sats'),'');
+  const lateResponse=page.waitForResponse(endpoint);
+  release();await lateResponse;
+  assert(await dialog.isHidden());assert.equal(await page.textContent('#payout-message'),'');
 });

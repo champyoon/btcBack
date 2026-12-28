@@ -438,16 +438,20 @@ window.supabase={createClient:()=>({auth:{
  await address.fill('member@wallet.example');
  payout={available_sats:'1400',pending_sats:'0',minimum_sats:'1000',reservations_enabled:true};
  const completedRow={id:'paid-1400',user_id:'member-a',status:'SUCCEEDED',amount_sats:1400,created_at:'2026-12-27T13:00:00Z'};
- let sends=0,reads=0;
+ let sends=0,reads=0,finishPayment,finishRead;
+ const paymentGate=new Promise(resolve=>finishPayment=resolve);
+ const readGate=new Promise(resolve=>finishRead=resolve);
  const api='https://pqlombgqscbacjkudirl.supabase.co';
  const cors={'Access-Control-Allow-Origin':'*'};
- await page.route(api+'/functions/v1/lightning-payout',r=>{
+ await page.route(api+'/functions/v1/lightning-payout',async r=>{
    assert.equal(r.request().postDataJSON().amount_sats,1400);
    sends++;
+   await paymentGate;
    return r.fulfill({json:{message:'Bitcoin 지급이 완료되었습니다.'},headers:cors});
  });
- await page.route(api+'/rest/v1/payouts?*',r=>{
+ await page.route(api+'/rest/v1/payouts?*',async r=>{
    reads++;
+   await readGate;
    return r.fulfill({json:[completedRow],headers:cors});
  });
  await page.reload();await page.click('#payout-max');
@@ -455,6 +459,33 @@ window.supabase={createClient:()=>({auth:{
  await page.click('.receive');
  const receipt=page.locator('#payout-complete');
  await receipt.waitFor();
+ const loading=page.locator('#payout-processing');
+ assert(await loading.isVisible());assert(await page.isHidden('#payout-receipt'));
+ assert.equal(await page.innerText('#requested-sats'),'1,400 sats');
+ assert.equal(await page.innerText('#processing-hint'),'처리가 완료될 때까지 잠시만 기다려 주세요.');
+ assert(await page.isDisabled('.receive'));assert(await loading.locator('button').isDisabled());
+ assert.equal(await loading.locator('[role=progressbar]').getAttribute('aria-valuenow'),null);
+ await page.keyboard.press('Escape');await page.mouse.click(2,2);
+ assert(await loading.isVisible());
+ await receipt.evaluate(el=>el.addEventListener('close',()=>window.closedEarly=true));
+ const animationNames=()=>loading.evaluate(el=>el.getAnimations({subtree:true}).map(a=>a.animationName).sort());
+ assert.deepEqual(await animationNames(),['payout-slide','payout-spin']);
+ for(const width of [320,390,768,1440]){
+   await page.setViewportSize({width,height:width===320?568:900});
+   assert(await receipt.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.getBoundingClientRect().width<innerWidth&&el.querySelector('button').getBoundingClientRect().bottom<=innerHeight));
+   await receipt.screenshot({path:path.join(require('node:os').tmpdir(),`btcback-loading-${width}.png`)});
+ }
+ await page.emulateMedia({reducedMotion:'reduce'});
+ assert.deepEqual(await animationNames(),[]);
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.waitForFunction(()=>document.querySelector('#processing-hint').textContent==='지급 처리가 진행 중입니다. 잠시만 기다려 주세요.');
+ assert.equal(sends,1);assert.equal(reads,0);
+ const verifying=page.waitForRequest(api+'/rest/v1/payouts?*');
+ finishPayment();await verifying;
+ assert(await loading.isVisible());assert(await page.isHidden('#payout-receipt'));
+ finishRead();await page.locator('#payout-receipt').waitFor();
+ assert(await loading.isHidden());assert.deepEqual(await animationNames(),[]);
+ assert(!await page.evaluate(()=>window.closedEarly));
  assert.equal(await page.innerText('#completed-sats'),'1,400 sats');
  assert.equal(await page.innerText('#completed-btc'),'0.00001400 BTC');
  assert(await page.isDisabled('.receive'));

@@ -8,10 +8,15 @@
   const message = get('payout-message');
   const receive = document.querySelector('.receive');
   const complete = get('payout-complete');
+  const processing = get('payout-processing');
+  const receipt = get('payout-receipt');
+  const hint = get('processing-hint');
+  const initialHint = hint.textContent;
+  let hintTimer;
   const payoutPath = 'https://pqlombgqscbacjkudirl.supabase.co/functions/v1/lightning-payout';
   const notice = get('payout-notice');
   const progress = 'Bitcoin 지급을 진행하고 있습니다.';
-  const unknown = '지급 상태를 확인 중입니다. 다시 요청하지 마세요.';
+  const unknown = '지급 결과를 확인하고 있습니다. 중복 요청하지 마세요.';
   const failure = '현재 Bitcoin 지급이 어렵습니다. 잠시 후 다시 시도해 주세요.';
   const success = 'Bitcoin 지급이 완료되었습니다.';
   const login = '로그인 상태를 확인해 주세요.';
@@ -21,6 +26,27 @@
   const addressPattern = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
   let revision = 0, member = null, available = 0n, minimum = 0n;
   let completedMember = null;
+
+  complete.addEventListener('cancel', event => {
+    if (!processing.hidden) event.preventDefault();
+  });
+  function showProcessing(requested) {
+    receipt.hidden = true;
+    processing.hidden = false;
+    get('requested-sats').textContent = format(requested);
+    complete.setAttribute('aria-labelledby','processing-title');
+    complete.setAttribute('aria-describedby','requested-sats processing-description processing-hint');
+    complete.showModal();
+    hintTimer = setTimeout(() => {
+      hint.textContent = '지급 처리가 진행 중입니다. 잠시만 기다려 주세요.';
+    }, 10000);
+  }
+  function stopProcessing() {
+    clearTimeout(hintTimer);
+    processing.hidden = true;
+    hint.textContent = initialHint;
+    get('requested-sats').textContent = '';
+  }
 
   function error(input, target, text) {
     input.setAttribute('aria-invalid', String(Boolean(text)));
@@ -110,6 +136,7 @@
       sessionStorage.setItem(pending,payload.idempotency_key);
       submitted = true;
       amount.disabled = address.disabled = max.disabled = true;
+      showProcessing(payload.amount_sats);
       const response=await fetch(payoutPath,{method:'POST',redirect:'error',cache:'no-store',
         headers:{apikey:ADMIN_SUPABASE_KEY,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
         body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
@@ -140,15 +167,19 @@
         message.textContent = success;
         get('completed-sats').textContent = format(paid);
         get('completed-btc').textContent = `${paid / 100000000n}.${String(paid % 100000000n).padStart(8,'0')} BTC`;
-        complete.showModal();
+        stopProcessing();
+        receipt.hidden = false;
+        complete.setAttribute('aria-labelledby','complete-title');
+        complete.setAttribute('aria-describedby','completed-sats completed-btc complete-description');
+        receipt.querySelector('a').focus();
         return;
       }
       let text = unknown;
       if (response.status===403 && result?.error==='payout_disabled') text=notice.textContent;
       else if (response.status===401 || response.status===403) text=login;
       else if (response.status===400 && messageOnly && rejected.has(result.message)) text=result.message;
-      else if (response.status===200 && messageOnly && [progress,failure].includes(result.message)) text=result.message;
-      if (text!==unknown && text!==progress && sessionStorage.getItem(pending)===payload.idempotency_key) {
+      else if (response.status===200 && messageOnly && result.message===failure) text=failure;
+      if (text!==unknown && sessionStorage.getItem(pending)===payload.idempotency_key) {
         // Keep the key for a replay of an already settled payout.
         sessionStorage.removeItem(pending);
       }
@@ -157,11 +188,19 @@
       message.textContent=text;
     } catch {
       if (current===revision) message.textContent=submitted?unknown:failure;
+    } finally {
+      if (current===revision && !processing.hidden) {
+        stopProcessing();
+        complete.close();
+        message.focus();
+      }
     }
   });
 
   function reset() {
     ++revision;
+    stopProcessing();
+    receipt.hidden = true;
     complete.close();
     get('completed-sats').textContent = get('completed-btc').textContent = '';
     member = null;

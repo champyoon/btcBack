@@ -41,7 +41,15 @@
     #payout-complete::backdrop { background:rgba(0,0,0,.75); }
     .complete-check { display:grid; place-items:center; width:56px; height:56px; margin:auto; border-radius:50%; color:#58db99; background:#163329; }
     #payout-complete h2 { margin:16px 0 20px; font-size:22px; }
-    #completed-sats { font-size:clamp(28px,7vw,36px); color:var(--orange); }
+    #completed-sats,#requested-sats { font-size:clamp(28px,7vw,36px); color:var(--orange); font-weight:700; }
+    .payout-spinner { width:52px; height:52px; margin:auto; border-radius:50%; border:4px solid #50351b; border-top-color:var(--orange); animation:payout-spin 1s linear infinite; }
+    .payout-track { height:4px; margin:22px 0; overflow:hidden; border-radius:4px; background:var(--line); }
+    .payout-track::after { content:""; display:block; height:100%; width:40%; border-radius:inherit; background:var(--orange); animation:payout-slide 1.6s ease-in-out infinite alternate; }
+    @keyframes payout-spin { to { transform:rotate(360deg); } }
+    @keyframes payout-slide { to { transform:translateX(150%); } }
+    @media(prefers-reduced-motion:reduce) { .payout-spinner,.payout-track::after { animation:none; } .payout-track::after { width:100%; opacity:.4; } }
+    #payout-complete #processing-hint { color:var(--muted); font-size:13px; }
+    #payout-processing button { width:100%; padding:14px 4px; background:#292c31; color:#bdc2cb; border:0; border-radius:6px; font-weight:700; }
     #payout-complete p { margin:8px 0 20px; color:#bdc2cb; font-size:14px; line-height:1.6; word-break:keep-all; }
     #payout-complete dl { padding:16px 0; margin:0 0 20px; border-block:1px solid var(--line); display:grid; grid-template-columns:auto 1fr; gap:10px; font-size:14px; text-align:left; color:var(--muted); }
     #payout-complete dd { margin:0; text-align:right; color:var(--text); }
@@ -127,7 +135,7 @@
     <section class="payout" aria-labelledby="payout-title">
       <div>
       <h1 id="payout-title">Bitcoin 받기</h1>
-      <p id="payout-message" role="status"></p>
+      <p id="payout-message" role="status" tabindex="-1"></p>
       <button id="payout-retry" type="button" hidden>다시 조회</button>
       <div class="payout-grid">
         <div><small>출금 가능 Bitcoin</small><strong id="available-sats">-</strong></div>
@@ -190,6 +198,16 @@
       </div>
     </section>
     <dialog id="payout-complete" aria-labelledby="complete-title" aria-describedby="completed-sats completed-btc complete-description">
+      <div id="payout-processing" hidden>
+        <div class="payout-spinner" aria-hidden="true"></div>
+        <h2 id="processing-title">Bitcoin 지급 중</h2>
+        <span id="requested-sats"></span>
+        <div class="payout-track" role="progressbar" aria-label="Bitcoin 지급 처리 중"></div>
+        <p id="processing-description">Lightning Network를 통해 Bitcoin을 지급하고 있습니다.</p>
+        <p id="processing-hint" role="status">처리가 완료될 때까지 잠시만 기다려 주세요.</p>
+        <button type="button" disabled>지급 처리 중</button>
+      </div>
+      <div id="payout-receipt" hidden>
       <span class="complete-check" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 16 7 7L26 9"/></svg></span>
       <h2 id="complete-title">Bitcoin 지급 완료!</h2>
       <strong id="completed-sats"></strong>
@@ -200,6 +218,7 @@
         <dt>지급 상태</dt><dd>지급 완료</dd>
       </dl>
       <a href="dashboard.html" autofocus>My BTCBack 돌아가기</a>
+      </div>
     </dialog>
   </main>
   <script>

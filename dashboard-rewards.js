@@ -139,7 +139,7 @@
     historyRows = []; visibleCount = 10; more.hidden = true;
     priceController?.abort();
     clearQuote();
-    for (const name of ['total_sats_earned','btc_amount','current_value_krw','paid_sats','available_sats','available_btc','available_krw']) {
+    for (const name of ['total_sats_earned','btc_amount','current_value_krw','confirmed_sats','pending_sats','paid_sats','available_sats','available_btc','available_krw']) {
       field(name).textContent = '-';
       field(name).classList.remove('is-message');
     }
@@ -247,7 +247,7 @@
       // Fetch every row, including data beyond PostgREST's per-request limit.
       do {
         const { data, error, count } = await client.from('rewards')
-          .select('id,user_id,source_type,merchant,purchase_amount,purchase_currency,amount_sats,status,created_at,confirm_eligible_at', { count: 'exact' })
+          .select('id,user_id,source_type,merchant,purchase_amount,purchase_currency,amount_sats,status,cancellation_status,created_at,confirm_eligible_at', { count: 'exact' })
           .eq('user_id', userId).order('created_at', { ascending: false }).order('id', { ascending: false })
           .range(rows.length, rows.length + 499);
         if (current !== revision) return;
@@ -263,7 +263,15 @@
       } while (rows.length < total);
       if (current !== revision) return;
       // Current reward rows already contain net sats after partial cancellations.
-      const earned = rows.filter(row => row.status === 'CONFIRMED').reduce((sum,row) => sum + row.amount, 0n);
+      let confirmed = 0n, pending = 0n;
+      for (const row of rows) {
+        if (row.cancellation_status === 'FULL') continue;
+        if (row.status === 'CONFIRMED') confirmed += row.amount;
+        else if (row.status === 'PENDING') pending += row.amount;
+      }
+      const earned = confirmed + pending;
+      field('confirmed_sats').textContent = format(confirmed) + ' sats';
+      field('pending_sats').textContent = format(pending) + ' sats';
       field('total_sats_earned').textContent = format(earned);
       field('btc_amount').textContent = formatBtc(earned);
       historyRows = rows;

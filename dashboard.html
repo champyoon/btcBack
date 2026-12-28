@@ -39,9 +39,10 @@
     .current-value { margin:0; color:var(--muted); font-size:13px; line-height:1.7; overflow-wrap:anywhere; }
     .reward-history { margin-top:24px; }
     .payout-link { display:flex; align-items:center; justify-content:center; margin-top:auto; min-height:46px; padding:0 24px; background:var(--orange); color:#15100a; border-radius:6px; font-size:15px; font-weight:700; }
-    .payout-summary { margin:auto 0 0; padding-top:14px; border-top:1px solid var(--line); }
+    .payout-summary { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:baseline; gap:10px 12px; margin:auto 0 0; padding-top:14px; border-top:1px solid var(--line); }
     .payout-summary dt { color:var(--muted); font-size:13px; }
-    .payout-summary dd { margin:4px 0 0; font-size:16px; font-weight:700; overflow-wrap:anywhere; }
+    .payout-summary dd { margin:0; text-align:right; font-size:16px; font-weight:700; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+    .payout-summary [data-field="pending_sats"] { color:var(--orange); }
     .payout-link:hover { background:#ffab43; }
     h2 { font-size:15px; font-weight:600; margin:0; }
     .history-switch { display:flex; gap:clamp(12px,3vw,28px); border-bottom:1px solid var(--line); }
@@ -141,6 +142,8 @@
         <p class="btc-total"><span data-field="btc_amount">-</span> BTC</p>
         <p class="valuation-total" data-field="current_value_krw" role="status">-</p>
         <dl class="payout-summary" aria-live="polite">
+          <dt>확정 적립</dt><dd data-field="confirmed_sats">-</dd>
+          <dt>확인 중</dt><dd data-field="pending_sats">-</dd>
           <dt>지급 완료</dt><dd data-field="paid_sats">-</dd>
         </dl>
       </div>

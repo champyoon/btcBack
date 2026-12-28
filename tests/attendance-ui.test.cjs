@@ -17,7 +17,11 @@ const { chromium } = require('playwright');
           getSession:async()=>({data:{session:${signedIn}&&!window.testSignedOut?{user:{id:'member-a',email:'long.closed.beta.account.for.mobile@example.com'}}:null}}),
           getUser:async()=>({data:{user:{id:'member-a',email_confirmed_at:'2026-09-01'}}}),
           onAuthStateChange:fn=>{window.authChange=fn;},signOut:async()=>({error:null})
-        },rpc:(...args)=>{window.calls.push(args);return new Promise(resolve=>{window.resolveRpc=resolve;});},
+        },rpc:(...args)=>{
+          if(location.pathname==='/dashboard.html' && args.length===1 && args[0]==='get_payout_balance')
+            return {abortSignal:async()=>({data:{paid_sats:'0',available_sats:'0'}})};
+          window.calls.push(args);return new Promise(resolve=>{window.resolveRpc=resolve;});
+        },
         from:table=>{const filters={};const query={select:()=>query,eq:(key,value)=>{filters[key]=value;return query;},
           maybeSingle:async()=>{window.queries.push({table,filters});return {data:table==='profiles'?{member_status:'${role}'}:${attended}?{user_id:'member-a',source_txn_key:filters.source_txn_key,status:'CONFIRMED',amount_sats:100}:null};},
           order:()=>query,range:async()=>({data:[],count:0})};return query;}

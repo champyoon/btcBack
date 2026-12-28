@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>BTCBack | 쇼핑하고 Bitcoin 받기</title>
-  <meta name="description" content="평소처럼 쇼핑하고 Bitcoin을 쌓는 새로운 일상. BTCBack에서 Bitcoin 리워드의 가능성을 만나보세요.">
+  <meta name="description" content="BTCBack을 통해 평소처럼 쿠팡에서 쇼핑하세요. 제휴 수수료의 일부가 Bitcoin(sats)으로 적립됩니다.">
   <style>
     :root { color-scheme: dark; --bg:#0b0c0e; --text:#f2f3f5; --muted:#989da6; --orange:#f7931a; --line:#292c31; --green:#64d5a3; --blue:#74afff; }
     * { box-sizing:border-box; letter-spacing:0; }
@@ -29,212 +29,83 @@
     nav a:hover,nav a[aria-current] { color:var(--orange); }
     .button { display:inline-flex; align-items:center; justify-content:center; gap:18px; min-height:44px; padding:12px 20px; border-radius:6px; background:var(--orange); color:#15100a; font-size:13px; font-weight:750; transition:background .2s,box-shadow .2s; }
     .button:hover { background:#ffab43; box-shadow:0 4px 20px #f7931a20; }
-    .hero { padding:68px 0 46px; text-align:center; }
-    .eyebrow { display:inline-flex; align-items:center; gap:9px; margin-bottom:20px; font-size:11px; color:#b1b5bd; }
-    .eyebrow::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--orange); }
-    h1 { margin:0; font-size:56px; font-weight:750; line-height:1.25; word-break:keep-all; }
-    h1 span { color:var(--orange); }
-    .hero p { color:var(--muted); font-size:16px; line-height:1.8; margin:20px 0 0; word-break:keep-all; }
-    .hero-brand { color:#e0e2e5; }
-    .section-label { display:flex; justify-content:space-between; gap:16px; padding-bottom:18px; color:#777d86; font-size:10px; }
-    .section-label span:first-child { color:#bfc3cb; }
-    .flow-section { padding-bottom:38px; }
-    .flow { position:relative; display:grid; grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr) 48px minmax(0,.8fr) 64px minmax(0,1.35fr); align-items:center; padding-bottom:92px; }
-    .step-card,.option-card { position:relative; z-index:1; border:1px solid #34373d; border-radius:8px; background:linear-gradient(145deg,#1b1d21,#111315 85%); box-shadow:0 12px 28px #00000025,inset 0 1px 0 #ffffff04; }
-    .step-card { height:344px; padding:25px 24px; display:flex; flex-direction:column; align-items:flex-start; min-width:0; }
-    .step-card.clickable { transition:border-color .2s,box-shadow .2s; }
-    .step-card.clickable:hover { border-color:#a46825; box-shadow:0 12px 32px #00000035,0 0 20px #f7931a08; }
-    .step-number { color:var(--orange); font-size:11px; font-weight:700; display:flex; align-items:center; gap:10px; margin-bottom:20px; }
-    .step-number::after { content:""; width:26px; height:1px; background:#f7931a55; }
-    .step-card h2 { font-size:23px; line-height:1.35; margin:0 0 11px; word-break:keep-all; }
-    .step-card p,.choice p { color:var(--muted); font-size:13px; line-height:1.8; margin:0; word-break:keep-all; }
-    .art { flex:1; width:100%; display:flex; align-items:center; justify-content:center; color:#e9eaec; }
-    .art svg { width:78px; height:78px; stroke-width:1; }
-    .coin { width:72px; height:72px; border-radius:50%; border:1px solid #f7931a70; background:linear-gradient(135deg,#f7931a22,#f7931a05); display:grid; place-items:center; color:var(--orange); box-shadow:0 0 25px #f7931a08; }
-    .coin svg { width:43px; height:43px; stroke-width:1.5; }
-    .card-foot { width:100%; min-height:40px; border-top:1px solid var(--line); padding-top:14px; display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:11px; color:#a7acb4; }
-    .card-foot .icon { color:var(--orange); width:16px; height:16px; }
-    .partners { display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:10px; }
-    .partners strong { color:#eee; }
-    .choice { grid-column:5; position:relative; z-index:1; text-align:center; padding:18px 4px; background:var(--bg); }
-    .choice .step-number { justify-content:center; margin-bottom:15px; }
-    .choice .step-number::after { display:none; }
-    .choice h2 { font-size:20px; line-height:1.55; margin:0 0 12px; word-break:keep-all; }
-    #earn { grid-column:3; }
-    .option-card { height:162px; padding:22px; display:grid; grid-template-columns:minmax(0,1fr) 50px; column-gap:12px; align-items:center; }
-    .wallet { border-color:#32644f; background:linear-gradient(125deg,#14201b,#121715); box-shadow:0 10px 28px #00000020,inset 0 1px 0 #64d5a309; }
-    .spend { border-color:#35577f; background:linear-gradient(125deg,#16202d,#13171c); box-shadow:0 10px 28px #00000020,inset 0 1px 0 #74afff09; }
-    .option-number { font-size:10px; font-weight:700; margin-bottom:11px; color:var(--green); }
-    .spend .option-number { color:var(--blue); }
-    .option-card h3 { font-size:17px; line-height:1.4; margin:0 0 9px; word-break:keep-all; }
-    .option-card p { font-size:12px; line-height:1.7; color:#a1a9b2; margin:0; word-break:keep-all; }
-    .option-art { position:relative; width:50px; height:60px; color:var(--green); }
-    .option-art>.icon { width:46px; height:46px; stroke-width:1.3; }
-    .option-art .badge { position:absolute; right:-2px; bottom:3px; width:24px; height:24px; padding:3px; color:var(--orange); background:#152019; border:1px solid #4f5033; border-radius:50%; }
-    .spend .option-art { color:var(--blue); }
-    .spend .badge { background:#17212e; }
-    .connector { fill:none; stroke:#80603a; stroke-width:1.5; stroke-linejoin:round; stroke-linecap:round; }
-    .connector.loop { stroke:var(--orange); opacity:.85; }
-    .connector.branch { stroke:#d58c32; stroke-width:1.8; }
-    .loop-label { position:absolute; bottom:18px; left:50%; transform:translateX(-50%); z-index:2; display:flex; align-items:center; justify-content:center; gap:8px; width:max-content; max-width:100%; padding:9px 16px; border:1px solid #6b4822; border-radius:30px; color:#e6b271; background:#19150f; font-size:11px; }
-    .loop-label .icon { width:14px; height:14px; }
-    .loop-label { transform:translateX(-50%) scale(1.2); max-width:calc(100% / 1.2); }
-    .features { border-top:1px solid var(--line); border-bottom:1px solid var(--line); display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding-block:28px; gap:28px; }
-    .feature { display:flex; align-items:flex-start; gap:14px; }
-    .feature>.icon { color:#bbbfc6; margin-top:3px; }
-    .feature h3 { font-size:13px; margin:0 0 7px; font-weight:600; }
-    .feature p { font-size:11px; line-height:1.6; color:var(--muted); margin:0; word-break:keep-all; }
-    .cta { text-align:center; padding:38px 0 44px; }
-    .cta .button { min-height:48px; padding-inline:25px; font-size:14px; }
-    .cta p { font-size:11px; color:#777d86; margin:13px 0 0; }
-    .faq { border-top:1px solid var(--line); padding:38px 0 48px; display:grid; grid-template-columns:1fr 2fr; gap:64px; }
-    .faq h2 { font-size:23px; margin:0 0 12px; }
-    .faq-intro { font-size:12px; color:var(--muted); line-height:1.8; margin:0; }
-    details { border-bottom:1px solid var(--line); }
-    summary { cursor:pointer; list-style:none; display:flex; align-items:center; justify-content:space-between; gap:18px; padding:18px 0; font-size:13px; }
-    summary::-webkit-details-marker { display:none; }
-    summary::after { content:"+"; color:#9ba0a9; font-size:20px; }
-    details[open] summary::after { content:"−"; }
-    details p { color:var(--muted); font-size:12px; line-height:1.9; margin:0 26px 20px 0; }
+    .home-hero,.works { max-width:1160px; word-break:keep-all; overflow-wrap:anywhere; }
+    .home-hero { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); align-items:center; gap:6%; padding-block:clamp(52px,6vw,86px); }
+    h1 { margin:0; font-size:clamp(32px,4.15vw,58px); font-weight:800; line-height:1.28; color:#fff; }
+    h1 span { display:block; color:var(--orange); }
+    .hero-promise { margin:22px 0 0; color:#c0c4cb; font-size:clamp(14px,1.35vw,17px); line-height:1.8; }
+    .hero-promise span { display:block; }
+    .hero-action { width:fit-content; max-width:100%; margin-top:30px; text-align:center; }
+    #shopping-start { width:100%; min-height:56px; padding-inline:32px; border:0; cursor:pointer; font-family:inherit; font-size:17px; }
+    #shopping-start:focus-visible { outline:2px solid var(--orange); outline-offset:5px; }
+    #shopping-start:disabled { opacity:.65; cursor:wait; }
+    .shopping-note,.shopping-status { margin:12px 0 0; color:var(--muted); font-size:13px; line-height:1.6; }
+    .shopping-status:empty { display:none; }
+    .shopping-status.error { color:#f3aaa3; }
+    .reward-flow { display:grid; justify-items:center; gap:10px; }
+    .flow-node { width:100%; display:flex; align-items:center; gap:20px; padding:24px 28px; border:1px solid #34373d; border-radius:14px; background:linear-gradient(115deg,#1c1f23,#131519); }
+    .flow-icon { display:grid; place-items:center; flex:none; width:56px; height:56px; border-radius:50%; background:#292c31; }
+    .flow-icon .icon { width:30px; height:30px; }
+    .flow-node strong { font-size:21px; }
+    .flow-node p,.step-card p { margin:6px 0 0; color:#aeb3bc; font-size:14px; line-height:1.6; text-wrap:balance; }
+    .flow-arrow { transform:rotate(90deg); color:var(--orange); width:26px; height:26px; }
+    .flow-reward { color:var(--orange); border-color:#764c1d; background:linear-gradient(115deg,#302214,#1d1812); }
+    .flow-reward .flow-icon { background:var(--orange); color:#15100a; transform:rotate(12deg); }
+    .flow-reward .icon { stroke-width:2; }
+    .works { border-top:1px solid var(--line); padding:36px 0 46px; }
+    .works h2 { margin:0 0 22px; font-size:24px; }
+    .works-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+    .step-card { display:flex; align-items:center; gap:16px; border:1px solid var(--line); border-radius:10px; padding:24px 20px; background:#141619; }
+    .step-card .icon { width:26px; height:26px; color:var(--orange); }
+    .step-card h3 { margin:0; font-size:17px; }
+    .step-card p { font-size:13px; }
+    .works-note { display:flex; align-items:center; justify-content:center; gap:6px; color:#b1b5bd; margin:22px 0 0; font-size:13px; line-height:1.6; }
+    .works-note .icon { color:var(--orange); width:16px; height:16px; }
     footer { border-top:1px solid var(--line); }
-    .footer-inner { display:flex; justify-content:space-between; gap:20px; padding-block:24px; color:#747a83; font-size:11px; }
-    @media(min-width:951px) {
-      .flow-section.container { width:min(1480px,calc(100% - 48px)); }
-      .flow { padding-bottom:104px; }
-      .step-card { height:386px; }
-      .option-card { height:182px; }
-      .choice .step-number { font-size:12px; font-weight:750; }
-      .choice h2 { font-size:22px; }
-      .choice p { color:#a7acb5; }
-    }
-    @media(min-width:1600px) { .hero { padding-top:78px; padding-bottom:52px; } }
+    .footer-inner { display:flex; justify-content:space-between; gap:12px; padding-block:22px; color:var(--muted); font-size:11px; }
     @media(max-width:1150px) {
       .container { width:calc(100% - 56px); }
-      nav { gap:22px; }
-      .flow { grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr) 34px minmax(0,.85fr) 44px minmax(0,1.4fr); }
-      .step-card { padding:22px 18px; }
-      .step-card h2 { font-size:20px; }
-      .option-card { padding:18px 15px; grid-template-columns:minmax(0,1fr) 38px; gap:7px; }
-      .option-card h3 { font-size:15px; }
-      .option-art { transform:scale(.8); transform-origin:left center; }
-      .choice h2 { font-size:18px; }
+      .flow-node { padding:20px; gap:14px; }
+      .works-grid { gap:12px; }
+      .step-card { padding:20px 14px; gap:10px; }
     }
-    @media(max-width:950px) {
-      .header-inner { gap:20px; }
-      nav { gap:17px; } nav a { font-size:12px; }
-      .tagline { font-size:9px; }
-      h1 { font-size:44px; }
-      .flow { grid-template-columns:minmax(0,1fr) 54px minmax(0,1fr); gap:0; padding:0 28px 92px; }
-      .step-card { height:300px; padding:24px; }
-      .choice { grid-column:1 / -1; width:230px; justify-self:center; margin:48px 0 58px; }
-      .choice h2 { font-size:20px; }
-      .option-card { height:166px; padding:22px; grid-template-columns:minmax(0,1fr) 44px; }
-      .option-card h3 { font-size:17px; }
-      .option-art { transform:scale(.9); }
-      .features { grid-template-columns:repeat(2,1fr); gap:26px; }
+    @media(max-width:900px) {
+      .home-hero { gap:4%; }
+      .flow-node { padding:18px 14px; gap:10px; }
+      .flow-node strong { font-size:17px; }
+      .flow-node p { font-size:12px; }
+      .flow-icon { width:42px; height:42px; }
+      .flow-icon .icon { width:24px; height:24px; }
+      .step-card h3 { font-size:15px; }
+      .step-card p { font-size:12px; }
     }
     @media(max-width:700px) {
       html { scroll-padding-top:132px; }
       .container { width:calc(100% - 36px); }
-      .header-inner { height:auto; min-height:108px; flex-wrap:wrap; gap:12px; padding-top:15px; }
-      .logo { font-size:24px; } .tagline { font-size:8px; margin-top:4px; }
-      .header-inner>.button { margin-left:auto; min-height:38px; padding:9px 13px; font-size:12px; }
-      nav { order:3; width:100%; justify-content:space-between; gap:12px; }
-      nav a { padding:10px 0 13px; font-size:11px; }
-      .hero { padding:42px 0 32px; }
-      h1 { font-size:36px; } h1 span { display:block; }
-      .hero p { font-size:13px; max-width:290px; margin:16px auto 0; }
-      .eyebrow { font-size:10px; margin-bottom:17px; }
-      .section-label { font-size:9px; } .section-label span:last-child { display:none; }
-      .flow { grid-template-columns:minmax(0,1fr); padding:0 18px 88px; }
-      .step-card { height:294px; padding:24px; }
-      #earn { grid-column:1; margin-top:40px; }
-      .choice { grid-column:1; margin:40px 0 48px; width:220px; }
-      .option-card { height:164px; padding:20px; }
-      .option-card h3 { font-size:16px; }
-      .loop-label { font-size:10px; gap:6px; padding:9px 10px; }
-      .features { padding-block:24px; gap:25px 14px; }
-      .feature { gap:9px; } .feature h3 { font-size:12px; } .feature p { font-size:10px; }
-      .feature>.icon { width:17px; height:17px; }
-      .faq { grid-template-columns:1fr; gap:12px; padding-block:28px; }
-      .faq h2 { font-size:21px; } .cta .button { font-size:12px; gap:12px; padding-inline:17px; }
-      .footer-inner { font-size:10px; }
+      .home-hero { grid-template-columns:minmax(0,1fr); text-align:center; gap:26px; padding:32px 0 28px; }
+      h1 { font-size:clamp(25px,7.9vw,40px); }
+      .hero-promise { font-size:clamp(12px,3.55vw,15px); margin-top:14px; line-height:1.7; }
+      .hero-action { width:100%; margin-top:20px; }
+      #shopping-start { min-height:50px; font-size:16px; padding-inline:12px; }
+      .shopping-note { margin-top:8px; font-size:12px; }
+      .reward-flow { grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr); align-items:center; gap:4px; }
+      .flow-arrow { transform:none; width:20px; }
+      .flow-node { height:100%; padding:14px 4px; flex-direction:column; gap:8px; border-radius:10px; }
+      .flow-node strong { font-size:clamp(13px,3.7vw,16px); }
+      .flow-node p { font-size:11px; margin-top:4px; }
+      .flow-icon { width:36px; height:36px; }
+      .flow-icon .icon { width:21px; height:21px; }
+      .works { padding:26px 0 30px; }
+      .works h2 { font-size:20px; margin-bottom:16px; }
+      .works-grid { grid-template-columns:minmax(0,1fr); gap:10px; }
+      .step-card { padding:16px; gap:14px; }
+      .step-card p { margin-top:4px; }
+      .works-note { font-size:12px; margin-top:16px; text-wrap:balance; }
+      .footer-inner { font-size:10px; padding-block:18px 10px; }
+      footer .policy-links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 8px; }
+      footer .policy-links a { display:grid; align-items:center; min-height:44px; font-size:12px; }
     }
     @media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } * { transition:none !important; } }
-    .flow { grid-template-columns:repeat(3,minmax(0,1fr)); gap:48px; padding:0; align-items:stretch; }
-    #earn { grid-column:auto; margin-top:0; }
-    .flow .step-card:not(:last-child)::after { content:""; position:absolute; left:calc(100% + 9px); top:50%; width:30px; height:1px; background:#80603a; }
-    .flow .step-card:not(:last-child)::before { content:""; position:absolute; left:calc(100% + 32px); top:calc(50% - 3px); width:6px; height:6px; border-top:1px solid #80603a; border-right:1px solid #80603a; transform:rotate(45deg); }
-    @media(min-width:701px) and (max-width:950px) { .flow { gap:48px; } .flow .step-card { padding:22px 14px; height:344px; } }
-    @media(max-width:700px) {
-      .flow { grid-template-columns:minmax(0,1fr); gap:40px; }
-      .flow .step-card:not(:last-child)::after { left:50%; top:calc(100% + 7px); width:1px; height:26px; }
-      .flow .step-card:not(:last-child)::before { left:calc(50% - 3px); top:calc(100% + 26px); transform:rotate(135deg); }
-    }
-    .home-hero { padding:64px 0 44px; }
-    .home-hero .brand-message { font-size:14px; color:#c8ccd2; margin:16px 0 26px; }
-    .home-hero .beta-note { font-size:12px; line-height:1.8; max-width:650px; margin:20px auto 0; color:#989da6; }
-    .home-hero .button { min-height:52px; }
-    .works { padding:24px 0 60px; }
-    .works-note,.preview-caption { color:#989da6; font-size:13px; line-height:1.8; margin:0 0 24px; }
-    .works-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px; }
-    .works-grid .step-card { height:auto; min-height:360px; padding:26px; }
-    .works-grid .step-card h2 { font-size:22px; }
-    .works-grid .art { min-height:100px; padding:20px 0; }
-    .dashboard-preview { display:grid; grid-template-columns:1.3fr 1fr; border:1px solid #34373d; border-radius:8px; background:#15171b; box-shadow:0 12px 28px #00000025; margin:0 0 24px; }
-    .earned,.reward-history { padding:32px; min-width:0; }
-    .metric-label { font-size:12px; color:#989da6; margin:0 0 12px; }
-    .sats-total { color:var(--orange); font-size:56px; font-weight:800; line-height:1.2; }
-    .sats-total span { font-size:24px; font-weight:600; }
-    .btc-total { font-size:20px; margin:14px 0 28px; }
-    .btc-total span { display:block; font-size:11px; color:#989da6; margin-top:6px; }
-    .preview-values { display:flex; flex-wrap:wrap; gap:24px; border-top:1px solid var(--line); padding-top:22px; }
-    .preview-values strong { font-size:16px; font-weight:500; color:#c4c9cf; }
-    .reward-history { border-left:1px solid var(--line); }
-    .reward-history h3 { font-size:15px; margin:0 0 22px; }
-    .reward-history h3 span { color:#989da6; font-size:11px; font-weight:400; }
-    .reward-history dl { margin:0; }
-    .reward-history dl>div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; padding:16px 0; border-bottom:1px solid var(--line); font-size:13px; }
-    .reward-history dd { margin:0; color:#b7d1c3; }
-    .reward-history>p { font-size:11px; line-height:1.8; color:#989da6; }
-    @media(max-width:950px) {
-      .works-grid { gap:16px; }
-      .works-grid .step-card { padding:20px; }
-      .works-grid .step-card h2 { font-size:19px; }
-      .earned,.reward-history { padding:24px; }
-      .sats-total { font-size:42px; }
-    }
-    @media(max-width:700px) {
-      .home-hero { padding:42px 0 32px; }
-      .home-hero .beta-note { max-width:100%; }
-      .works-grid { grid-template-columns:1fr; }
-      .works-grid .step-card { min-height:300px; }
-      .dashboard-preview { grid-template-columns:1fr; }
-      .reward-history { border-left:0; border-top:1px solid var(--line); }
-      .sats-total { font-size:38px; }
-      .sats-total span { font-size:20px; }
-      .btc-total { font-size:18px; }
-      .works { padding-bottom:36px; }
-    }
-    .home-hero { padding:36px 0 24px; }
-    .home-hero .brand-message { margin:12px auto; }
-    .home-hero .beta-note { margin:12px auto 0; }
-    .works { padding:12px 0 36px; }
-    .works-grid .step-card { min-height:340px; }
-    .panel-link { min-height:48px; color:var(--orange); font-weight:700; font-size:13px; }
-    .panel-link:focus-visible { outline:2px solid var(--orange); outline-offset:4px; }
-    #shopping-start { margin-top:24px; min-width:220px; border:0; cursor:pointer; font-family:inherit; font-size:16px; }
-    #shopping-start:focus-visible { outline:2px solid var(--orange); outline-offset:5px; }
-    #shopping-start:disabled { opacity:.65; cursor:wait; }
-    .home-hero .shopping-note { font-size:12px; margin-top:10px; }
-    .home-hero .shopping-status { font-size:13px; max-width:650px; margin:12px auto 0; overflow-wrap:anywhere; }
-    .shopping-status:empty { display:none; }
-    .home-hero .shopping-status.error { color:#f3aaa3; }
-    .works-note { text-align:center; margin:24px 0 0; }
-    @media(max-width:700px) {
-      .home-hero { padding:28px 0 20px; }
-      .works-grid .step-card { min-height:300px; }
-    }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="admin-config.js" defer></script>
@@ -244,6 +115,7 @@
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3L4 7Zm4 2V6a4 4 0 0 1 8 0v3"/></symbol>
     <symbol id="i-cart" viewBox="0 0 24 24"><path d="M2 3h3l3 13h11l3-9H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></symbol>
     <symbol id="i-bitcoin" viewBox="0 0 24 24"><path d="M7 5h7a4 4 0 0 1 0 8H8m0-8v15m0-8h7a4 4 0 0 1 0 8H6M10 2v3m4-3v3m-4 15v2m4-2v2"/></symbol>
@@ -256,35 +128,45 @@
 <nav class="site-nav" aria-label="메인 메뉴"><a href="index.html" aria-current="page">홈</a><a href="shopping.html">쇼핑하기</a><a href="dashboard.html">My BTCBack</a><a href="about.html">BTCBack은?</a><span class="site-auth-slot"><a class="site-auth-entry" href="login.html">로그인</a><button id="member-logout" type="button" hidden>로그아웃</button></span></nav>
   </div></header>
   <main>
-    <section class="hero container home-hero" aria-labelledby="hero-title">
-      <h1 id="hero-title">평소처럼 쇼핑하세요. <span><br>Bitcoin은 따라옵니다.</span></h1>
-      <p class="hero-promise">BTCBack에서 쿠팡으로 이동해 쇼핑하면,<br>구매 확인 후 Bitcoin Reward가 자동으로 쌓입니다.</p>
-      <button type="button" class="button" id="shopping-start" aria-describedby="shopping-note shopping-start-status">쇼핑 시작하기 →</button>
-      <p class="shopping-note" id="shopping-note">회원가입 및 로그인 후 이용할 수 있습니다.</p>
-      <p class="shopping-status" id="shopping-start-status" role="status" aria-live="polite"></p>
+    <section class="container home-hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title">쿠팡에서 쇼핑하고,<span>Bitcoin을 돌려받으세요.</span></h1>
+        <p class="hero-promise">BTCBack을 통해 평소처럼 쿠팡에서 쇼핑하세요. <span>제휴 수수료의 일부가 Bitcoin(sats)으로 적립됩니다.</span></p>
+        <div class="hero-action">
+          <button type="button" class="button" id="shopping-start" aria-describedby="shopping-note shopping-start-status">쿠팡 쇼핑 시작하기 <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <p class="shopping-note" id="shopping-note">추가 구매 비용 없이 Bitcoin을 모아보세요.</p>
+        </div>
+        <p class="shopping-status" id="shopping-start-status" role="status" aria-live="polite"></p>
+      </div>
+      <div class="reward-flow">
+        <div class="flow-node">
+          <span class="flow-icon"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg></span>
+          <div><strong>쿠팡 쇼핑</strong><p>평소처럼 상품 구매</p></div>
+        </div>
+        <svg class="icon flow-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+        <div class="flow-node flow-reward">
+          <span class="flow-icon"><svg class="icon" aria-hidden="true"><use href="#i-bitcoin"/></svg></span>
+          <div><strong>Bitcoin Reward</strong><p>구매 실적 확인 후 sats 적립</p></div>
+        </div>
+      </div>
     </section>
-    <section class="container works" aria-label="BTCBack의 세 단계">
+    <section class="container works" aria-labelledby="works-title">
+      <h2 id="works-title">Bitcoin 모으는 방법</h2>
       <div class="works-grid">
         <article class="step-card">
-          <div class="step-number">01 / LOGIN</div>
-          <h2>BTCBack에 로그인하세요.</h2>
-          <p>회원가입 또는 로그인 후 서비스를 이용합니다.</p>
-          <div class="art"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg></div>
+          <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>
+          <div><h3>BTCBack 로그인</h3><p>회원 계정으로 로그인하세요.</p></div>
         </article>
         <article class="step-card">
-          <div class="step-number">02 / SHOP</div>
-          <h2>BTCBack을 통해 쿠팡에서 쇼핑하세요.</h2>
-          <p>BTCBack의 쇼핑하기 페이지에서 쿠팡을 선택하고, 회원별 추적이 적용된 제휴 링크를 통해 이동합니다.</p>
-          <div class="art"><svg class="icon" aria-hidden="true"><use href="#i-cart"/></svg></div>
+          <svg class="icon" aria-hidden="true"><use href="#i-cart"/></svg>
+          <div><h3>쿠팡에서 쇼핑</h3><p>BTCBack을 통해 쿠팡으로 이동하세요.</p></div>
         </article>
         <article class="step-card">
-          <div class="step-number">03 / EARN BITCOIN</div>
-          <h2>구매 확인 후 Bitcoin Reward가 쌓입니다.</h2>
-          <p>제휴사 구매 실적이 확인되면 Reward가 자동으로 반영됩니다. 신청이나 영수증 제출은 필요하지 않습니다.</p>
-          <div class="art"><div class="coin"><svg class="icon" aria-hidden="true"><use href="#i-bitcoin"/></svg></div></div>
+          <svg class="icon" aria-hidden="true"><use href="#i-bitcoin"/></svg>
+          <div><h3>Bitcoin 적립</h3><p>구매 실적 확인 후 sats가 적립됩니다.</p></div>
         </article>
       </div>
-      <p class="works-note">신청도, 영수증 제출도 필요 없습니다.</p>
+      <p class="works-note"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg>확정된 Bitcoin은 Lightning Wallet으로 받을 수 있습니다.</p>
     </section>
   </main>
 <footer><div class="footer-inner container"><span>© 2026 BTCBack</span><span>Shop Today. Stack Tomorrow.</span></div><div class="footer-center"><nav class="policy-links" aria-label="정책 메뉴"><a href="terms.html">이용약관</a><a href="privacy.html">개인정보처리방침</a><a href="reward-policy.html">Reward Policy</a><a href="affiliate-disclosure.html">Affiliate Disclosure</a></nav><p class="footer-support">문의 <a href="mailto:support@btcback.kr">support@btcback.kr</a></p></div></footer>

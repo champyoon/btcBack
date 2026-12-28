@@ -14,7 +14,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       if (url === 'https://btcback.test/common.css') return route.fulfill({ contentType: 'text/css', body: fs.readFileSync(path.join(__dirname, '../common.css'), 'utf8') });
       if (url === 'https://btcback.test/shopping.html') return route.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(__dirname, '../shopping.html'), 'utf8') });
       if (url === 'https://btcback.test/coupang-attribution.js') return route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(__dirname, '../coupang-attribution.js'), 'utf8') });
-      if (url === 'https://btcback.test/partner-selector.js') return route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(__dirname, '../partner-selector.js'), 'utf8') });
+      if (url === 'https://btcback.test/partner-selector.js?v=cards') return route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(__dirname, '../partner-selector.js'), 'utf8') });
       if (url === short) return route.fulfill({ contentType: 'text/html', body: '<p>Mock destination</p>' });
       if (url.includes('/functions/v1/coupang-deeplink')) {
         calls++;
@@ -25,50 +25,43 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       return route.abort();
     });
     await page.goto('https://btcback.test/shopping.html');
+    assert.equal(await page.locator('h1').innerText(),'어디에서 쇼핑하시겠어요?');
+    assert.deepEqual(await page.locator('.partner-title').allInnerTexts(),['쿠팡','Trip.com']);
+    assert.deepEqual(await page.locator('.reward-label').allInnerTexts(),['구매 실적 확인 후 Bitcoin 적립','Bitcoin 적립 지원 확인 중']);
+    assert.equal(await page.locator('[role="tab"], .upcoming a, .upcoming button, main iframe').count(),0);
+    assert.deepEqual(await page.locator('.upcoming li').evaluateAll(items=>items.map(e=>e.firstChild.textContent.trim())),
+      ['iHerb','OliveYoung','LEGO','Agoda','Booking.com','11번가']);
+    assert.equal(await page.locator('.upcoming span:text-is("준비 중")').count(),6);
+    assert.deepEqual(await page.locator('footer a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),
+      ['terms.html','privacy.html','reward-policy.html','affiliate-disclosure.html','mailto:support@btcback.kr']);
+    const trip = page.locator('#trip-link');
+    const src = new URL(await trip.getAttribute('href'));
+    assert.equal(src.origin + src.pathname,'https://kr.trip.com/hotels/w/home');
+    assert.deepEqual(Object.fromEntries(src.searchParams),{Allianceid:'10473870',SID:'330569310',trip_sub1:'260909103825',trip_sub3:'SB19739155'});
+    await page.evaluate(() => { Date.now = () => Date.parse('2026-09-10T01:38:25Z'); });
+    await page.context().route('https://kr.trip.com/**',route=>route.fulfill({body:'Mock destination'}));
+    const [popup] = await Promise.all([page.waitForEvent('popup'),trip.click()]);
+    assert.equal(popup.url(),src.href);
+    await popup.close();
+    for (const width of [320,390,768,1440]) {
+      await page.setViewportSize({width,height:900});
+      assert(await page.evaluate(()=>{
+        const box = s=>document.querySelector(s).getBoundingClientRect();
+        const a=box('#panel-coupang'),b=box('#panel-trip'),ad=box('.disclosure');
+        const cols=s=>new Set([...document.querySelectorAll(s)].map(e=>e.getBoundingClientRect().left)).size;
+        const mobile=innerWidth<=700;
+        return document.documentElement.scrollWidth<=innerWidth && ad.top>=box('#coupang-no-subid-prepare').bottom &&
+          (mobile ? a.bottom<b.top && cols('.policy-links a')===2 : a.top===b.top && a.right<b.left) &&
+          cols('.upcoming li')===(mobile?2:3) && ['#coupang-no-subid-prepare','#trip-link'].every(s=>box(s).width>=a.width-64 && box(s).height>=44);
+      }), 'shop layout '+width);
+      await page.screenshot({fullPage:true,path:path.join(require('node:os').tmpdir(),'btcback-shop-'+width+'.png')});
+    }
     // Retain regression coverage for the archived comparison UI.
     await page.locator('#coupang-legacy-tests').evaluate(e=>{e.hidden=false;});
     assert.equal(await page.locator('#panel-coupang a:not(#coupang-anchor-link):not(#coupang-no-subid-link):not(#coupang-test-d a), #panel-coupang img:not(#coupang-test-d img), #panel-coupang iframe, .standalone-banner').count(), 0);
     assert.equal(await page.locator('#coupang-anchor-link').getAttribute('href'), null);
     assert.equal(await page.locator('#panel-coupang button').count(), 3);
     assert.ok((await page.locator('#panel-coupang .disclosure').textContent()).includes('이에 따른 일정액의 수수료를 제공받습니다.'));
-    assert.equal(await page.locator('#SB19739155').getAttribute('src'), null);
-    assert.equal(await page.locator('[role="tab"]').count(), 8);
-    assert.equal(await page.locator('.hero-benefits').count(), 0);
-    assert.equal(await page.locator('.partner-tab .status').count(), 6);
-    assert.equal(await page.locator('#tab-coupang').getAttribute('aria-selected'), 'true');
-    for (const partner of ['trip', 'iherb', 'oliveyoung', 'lego', 'agoda', 'booking', 'eleven', 'coupang']) {
-      await page.locator('#tab-' + partner).click();
-      assert.ok(await page.locator('#panel-' + partner).isVisible());
-      if (partner === 'trip') {
-        const src = new URL(await page.locator('#SB19739155').getAttribute('src'));
-        assert.equal(src.origin + src.pathname, 'https://kr.trip.com/partners/ad/SB19739155');
-        assert.deepEqual([...src.searchParams], [['Allianceid', '10473870'], ['SID', '330569310'], ['trip_sub1', '260909103825']]);
-        assert.match(src.searchParams.get('trip_sub1'), /^\d{12}$/);
-        assert.equal(await page.locator('#SB19739155').getAttribute('width'), '728');
-        assert.equal(await page.locator('#SB19739155').getAttribute('height'), '90');
-      }
-      assert.equal(await page.locator('[role="tabpanel"]:visible').count(), 1);
-      if (['iherb', 'oliveyoung', 'lego', 'agoda', 'booking', 'eleven'].includes(partner)) assert.equal(await page.locator('#panel-' + partner + ' a, #panel-' + partner + ' button').count(), 0);
-    }
-    await page.locator('#tab-coupang').focus();
-    await page.evaluate(() => { Date.now = () => Date.parse('2026-09-10T01:38:25Z'); });
-    await page.keyboard.press('ArrowRight');
-    assert.equal(await page.locator('#tab-trip').getAttribute('aria-selected'), 'true');
-    assert.equal(new URL(await page.locator('#SB19739155').getAttribute('src')).searchParams.get('trip_sub1'), '260909103825');
-    await page.keyboard.press('End');
-    assert.ok(await page.locator('#panel-eleven').isVisible());
-    await page.keyboard.press('Home');
-    assert.ok(await page.locator('#panel-coupang').isVisible());
-    assert.equal(await page.locator('.attribution-test, #attribution-url, iframe[src="https://coupa.ng/cpi1Ss"]').count(), 0);
-    for (const width of [320, 390, 768, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      await page.locator('#tab-trip').click();
-      const bounds = await page.locator('#SB19739155').boundingBox();
-      assert.ok(bounds.width <= 728 && bounds.x >= 0 && bounds.x + bounds.width <= width);
-      assert.equal(bounds.height, 90);
-      await page.locator('#tab-coupang').click();
-    }
     for (const nextMode of ['failure', 'unsafe']) {
       mode = nextMode;
       await page.locator('#coupang-entry').click();

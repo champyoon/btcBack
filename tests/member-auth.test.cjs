@@ -33,6 +33,37 @@ from:t=>t==='rewards'?{select:()=>{const q={eq:()=>q,order:()=>q,range:async()=>
   for(const error of [{code:'invalid_credentials'},{code:'email_not_confirmed'},{status:429}]){await open('login');await p.waitForSelector('#login-form');await p.evaluate(e=>window.loginError=e,error);await login();await p.waitForSelector('#member-status.error');assert(await p.isVisible('#login-form'));assert.equal(await p.inputValue('#password'),'');}
   for(const width of [320,390,768,1440]){await p.setViewportSize({width,height:900});await open('login');await p.waitForSelector('#login-form');assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
   initialSession=true;member='APPROVED';await open('dashboard');await ready();await p.evaluate(()=>{window.session=false;window.emit('SIGNED_OUT');});initialSession=false;await p.waitForURL('**/login.html');
+  // About page uses the same shopping gate and native keyboard-accessible FAQ.
+  initialSession=false;await open('about');
+  assert.equal(await p.locator('h1').innerText(),'평소의 쇼핑이\nBitcoin이 되는 곳.');
+  const questions=p.locator('#faq summary');
+  assert.equal(await questions.count(),10);
+  assert.deepEqual(await p.locator('details[open] summary').allInnerTexts(),['BTCBack은 어떻게 운영되나요?']);
+  assert.deepEqual(await p.locator('footer a').evaluateAll(as=>as.map(a=>a.getAttribute('href'))),
+    ['terms.html','privacy.html','reward-policy.html','affiliate-disclosure.html','mailto:support@btcback.kr']);
+  for(const width of [320,390,768,1440]){
+    await p.setViewportSize({width,height:900});
+    assert(await p.evaluate(()=>{
+      const cols=s=>new Set([...document.querySelectorAll(s)].map(e=>e.getBoundingClientRect().left)).size;
+      const mobile=innerWidth<=700;
+      return document.documentElement.scrollWidth<=innerWidth && cols('.steps li')===(mobile?1:3)
+        && (mobile?!document.querySelector('.features').offsetHeight:cols('.features article')===3)
+        && (!mobile||cols('.policy-links a')===2)
+        && [...document.querySelectorAll('summary,#shopping-start')].every(e=>e.offsetHeight>=44);
+    }), 'About layout '+width);
+    await p.screenshot({fullPage:true,path:path.join(require('node:os').tmpdir(),'btcback-about-'+width+'.png')});
+    await questions.first().press('Enter');
+    assert.equal(await p.locator('details[open]').count(),0);
+    for(const question of await questions.all()) await question.click();
+    assert.equal(await p.locator('details[open]').count(),10);
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    for(const question of (await questions.all()).slice(1)) await question.press('Space');
+    await p.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
+  }
+  await p.click('#shopping-start');await p.waitForURL('**/login.html');
+  initialSession=true;member='PENDING';await open('about');await p.click('#shopping-start');
+  await p.waitForFunction(()=>document.querySelector('#shopping-start-status').textContent.includes('승인 대기'));
+  member='APPROVED';await open('about');await p.click('#shopping-start');await p.waitForURL('**/shopping.html');
   initialSession=false;member='APPROVED';await open('index');await p.click('#shopping-start');await p.waitForURL('**/login.html');
   assert.equal(await p.locator('main a[href="signup.html"]').count(),1);
   await login();await p.waitForURL('**/shopping.html');
